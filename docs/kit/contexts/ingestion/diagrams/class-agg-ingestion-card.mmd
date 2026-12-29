@@ -1,0 +1,44 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate Card, no Bounded Context Ingestion (Supporting)
+  accDescr {
+    Card é o Aggregate Root.
+    Card contém Money (Value Object), FutureInstallment (Value Object), BillingCycle (Value Object) e DatedBill (Value Object).
+  }
+  class ent_ingestion_card_card["Card"] {
+    <<Aggregate Root>>
+    id: CardId
+    name: string
+    openBill: Money
+    futureInstallments: FutureInstallment[]
+    billingCycle: BillingCycle
+    datedBills: DatedBill[]
+  }
+  class vo_ingestion_card_money["Money"] {
+    <<Value Object>>
+    amount: decimal
+    currency: string
+  }
+  class vo_ingestion_card_future_installment["FutureInstallment"] {
+    <<Value Object>>
+    date: Date
+    amount: Money
+    description: string
+    category: string
+  }
+  class vo_ingestion_card_billing_cycle["BillingCycle"] {
+    <<Value Object>>
+    closingDay: number
+    dueDay: number
+  }
+  class vo_ingestion_card_dated_bill["DatedBill"] {
+    <<Value Object>>
+    due: Date
+    owed: Money
+    installments: Money
+    isOpen: boolean
+  }
+  ent_ingestion_card_card *-- vo_ingestion_card_money
+  ent_ingestion_card_card *-- vo_ingestion_card_future_installment
+  ent_ingestion_card_card *-- vo_ingestion_card_billing_cycle
+  ent_ingestion_card_card *-- vo_ingestion_card_dated_bill

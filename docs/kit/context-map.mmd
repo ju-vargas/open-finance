@@ -1,0 +1,36 @@
+flowchart TB
+  accTitle: Context Map
+  accDescr {
+    Credentials é upstream de Ingestion (OHS).
+    Ingestion é upstream de Daily Limit (C/S).
+    Ingestion é upstream de Goals (CF).
+    Ingestion é upstream de Wealth and Retirement (C/S).
+    Goals é upstream de Daily Limit (C/S).
+    Daily Limit é upstream de Avatar (CF).
+    Goals é upstream de Avatar (CF).
+    Wealth and Retirement é upstream de On-Demand AI (CF).
+    Goals é upstream de On-Demand AI (CF).
+    Daily Limit é upstream de On-Demand AI (CF).
+    A seta vai do upstream, que dita o contrato, ao downstream, que se adapta.
+    OHS: Open Host Service. C/S: Customer/Supplier. CF: Conformist.
+    ● Core, caixa cheia: Daily Limit.
+    ○ Supporting, caixa em contorno: Ingestion, Goals, Wealth and Retirement e Avatar.
+    ◌ Generic, caixa tracejada: On-Demand AI e Credentials.
+  }
+  bc_ingestion["○ Ingestion"]:::supporting
+  bc_daily_limit["● Daily Limit"]:::core
+  bc_goals["○ Goals"]:::supporting
+  bc_wealth_retirement["○ Wealth and Retirement"]:::supporting
+  bc_avatar["○ Avatar"]:::supporting
+  bc_ai_advisor["◌ On-Demand AI"]:::generic
+  bc_credentials["◌ Credentials"]:::generic
+  bc_credentials -->|OHS| bc_ingestion
+  bc_ingestion -->|C/S| bc_daily_limit
+  bc_ingestion -->|CF| bc_goals
+  bc_ingestion -->|C/S| bc_wealth_retirement
+  bc_goals -->|C/S| bc_daily_limit
+  bc_daily_limit -->|CF| bc_avatar
+  bc_goals -->|CF| bc_avatar
+  bc_wealth_retirement -->|CF| bc_ai_advisor
+  bc_goals -->|CF| bc_ai_advisor
+  bc_daily_limit -->|CF| bc_ai_advisor

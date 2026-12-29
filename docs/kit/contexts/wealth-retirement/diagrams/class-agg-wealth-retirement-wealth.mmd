@@ -1,0 +1,33 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate Wealth, no Bounded Context Wealth and Retirement (Supporting)
+  accDescr {
+    Wealth é o Aggregate Root.
+    Wealth contém ConsolidatedPosition (Value Object), Money (Value Object) e AssetClass (Value Object).
+  }
+  class ent_wealth_retirement_wealth_wealth["Wealth"] {
+    <<Aggregate Root>>
+    id: WealthId
+    positions: List~ConsolidatedPosition~
+    total: Money
+  }
+  class vo_wealth_retirement_wealth_consolidatedposition["ConsolidatedPosition"] {
+    <<Value Object>>
+    investmentPositionId: InvestmentPositionId
+    assetName: string
+    ticker: string
+    value: Money
+    assetClass: AssetClass
+  }
+  class vo_wealth_retirement_wealth_money["Money"] {
+    <<Value Object>>
+    amount: decimal
+    currency: string
+  }
+  class vo_wealth_retirement_wealth_assetclass["AssetClass"] {
+    <<Value Object>>
+    value: string
+  }
+  ent_wealth_retirement_wealth_wealth *-- vo_wealth_retirement_wealth_consolidatedposition
+  ent_wealth_retirement_wealth_wealth *-- vo_wealth_retirement_wealth_money
+  ent_wealth_retirement_wealth_wealth *-- vo_wealth_retirement_wealth_assetclass

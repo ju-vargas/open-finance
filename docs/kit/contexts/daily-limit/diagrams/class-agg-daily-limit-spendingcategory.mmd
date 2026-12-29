@@ -1,0 +1,34 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate SpendingCategory, no Bounded Context Daily Limit (Core)
+  accDescr {
+    SpendingCategory é o Aggregate Root.
+    SpendingCategory contém MonthlySpending (Value Object), Deviation (Value Object) e Money (Value Object).
+  }
+  class ent_daily_limit_spendingcategory_spendingcategory["SpendingCategory"] {
+    <<Aggregate Root>>
+    id: SpendingCategoryId
+    name: string
+    monthlySpending: List~MonthlySpending~
+    historicalAverage: Money
+    deviations: List~Deviation~
+  }
+  class vo_daily_limit_spendingcategory_monthlyspending["MonthlySpending"] {
+    <<Value Object>>
+    month: YearMonth
+    total: Money
+  }
+  class vo_daily_limit_spendingcategory_deviation["Deviation"] {
+    <<Value Object>>
+    detectedAt: Date
+    spent: Money
+    average: Money
+  }
+  class vo_daily_limit_spendingcategory_money["Money"] {
+    <<Value Object>>
+    amount: decimal
+    currency: string
+  }
+  ent_daily_limit_spendingcategory_spendingcategory *-- vo_daily_limit_spendingcategory_monthlyspending
+  ent_daily_limit_spendingcategory_spendingcategory *-- vo_daily_limit_spendingcategory_deviation
+  ent_daily_limit_spendingcategory_spendingcategory *-- vo_daily_limit_spendingcategory_money

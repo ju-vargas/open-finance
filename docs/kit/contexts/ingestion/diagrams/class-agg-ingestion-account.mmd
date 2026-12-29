@@ -1,0 +1,25 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate Account, no Bounded Context Ingestion (Supporting)
+  accDescr {
+    Account é o Aggregate Root.
+    Account contém Money (Value Object) e AccountType (Value Object).
+  }
+  class ent_ingestion_account_account["Account"] {
+    <<Aggregate Root>>
+    id: AccountId
+    name: string
+    type: AccountType
+    balance: Money
+  }
+  class vo_ingestion_account_money["Money"] {
+    <<Value Object>>
+    amount: decimal
+    currency: string
+  }
+  class vo_ingestion_account_accounttype["AccountType"] {
+    <<Value Object>>
+    value: string
+  }
+  ent_ingestion_account_account *-- vo_ingestion_account_money
+  ent_ingestion_account_account *-- vo_ingestion_account_accounttype

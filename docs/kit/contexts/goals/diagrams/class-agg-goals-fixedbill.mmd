@@ -1,0 +1,29 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate FixedBill, no Bounded Context Goals (Supporting)
+  accDescr {
+    FixedBill é o Aggregate Root.
+    FixedBill contém FixedBillStatus (Value Object) e Money (Value Object).
+  }
+  class ent_goals_fixedbill_fixedbill["FixedBill"] {
+    <<Aggregate Root>>
+    id: FixedBillId
+    description: string
+    amount: Money
+    dueDay: int
+    matchKeyword: string
+    monthStatus: FixedBillStatus
+    removed: boolean
+  }
+  class vo_goals_fixedbill_fixedbillstatus["FixedBillStatus"] {
+    <<Value Object>>
+    month: YearMonth
+    value: string
+  }
+  class vo_goals_fixedbill_money["Money"] {
+    <<Value Object>>
+    amount: decimal
+    currency: string
+  }
+  ent_goals_fixedbill_fixedbill *-- vo_goals_fixedbill_fixedbillstatus
+  ent_goals_fixedbill_fixedbill *-- vo_goals_fixedbill_money

@@ -1,0 +1,32 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate RetirementPlan, no Bounded Context Wealth and Retirement (Supporting)
+  accDescr {
+    RetirementPlan é o Aggregate Root.
+    RetirementPlan contém Questionnaire (Value Object), QuestionnaireAnswer (Value Object) e RetirementProjection (Value Object).
+  }
+  class ent_wealth_retirement_retirementplan_retirementplan["RetirementPlan"] {
+    <<Aggregate Root>>
+    id: RetirementPlanId
+    questionnaire: Questionnaire
+    result: RetirementProjection
+  }
+  class vo_wealth_retirement_retirementplan_questionnaire["Questionnaire"] {
+    <<Value Object>>
+    answers: List~QuestionnaireAnswer~
+    withdrawalRate: decimal
+  }
+  class vo_wealth_retirement_retirementplan_questionnaireanswer["QuestionnaireAnswer"] {
+    <<Value Object>>
+    question: string
+    answer: string
+  }
+  class vo_wealth_retirement_retirementplan_retirementprojection["RetirementProjection"] {
+    <<Value Object>>
+    targetAmount: decimal
+    monthlyWithdrawal: decimal
+    calculatedAt: DateTime
+  }
+  ent_wealth_retirement_retirementplan_retirementplan *-- vo_wealth_retirement_retirementplan_questionnaire
+  ent_wealth_retirement_retirementplan_retirementplan *-- vo_wealth_retirement_retirementplan_questionnaireanswer
+  ent_wealth_retirement_retirementplan_retirementplan *-- vo_wealth_retirement_retirementplan_retirementprojection

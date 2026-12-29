@@ -1,0 +1,38 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate Transaction, no Bounded Context Ingestion (Supporting)
+  accDescr {
+    Transaction é o Aggregate Root.
+    Transaction contém TransactionHash (Value Object), Money (Value Object) e AccountMovement (Value Object).
+  }
+  class ent_ingestion_transaction_transaction["Transaction"] {
+    <<Aggregate Root>>
+    id: TransactionId
+    accountId: AccountId
+    cardId: CardId
+    date: Date
+    amount: Money
+    description: string
+    category: string
+    hash: TransactionHash
+    isInternalTransfer: boolean
+    isCashWithdrawal: boolean
+    counterpartyIsSelf: boolean
+    isOneOff: boolean
+  }
+  class vo_ingestion_transaction_transactionhash["TransactionHash"] {
+    <<Value Object>>
+    value: string
+  }
+  class vo_ingestion_transaction_money["Money"] {
+    <<Value Object>>
+    amount: decimal
+    currency: string
+  }
+  class vo_ingestion_transaction_account_movement["AccountMovement"] {
+    <<Value Object>>
+    value: Income | Spending | CardBillPayment | Investment | CashWithdrawal | OwnTransfer
+  }
+  ent_ingestion_transaction_transaction *-- vo_ingestion_transaction_transactionhash
+  ent_ingestion_transaction_transaction *-- vo_ingestion_transaction_money
+  ent_ingestion_transaction_transaction *-- vo_ingestion_transaction_account_movement

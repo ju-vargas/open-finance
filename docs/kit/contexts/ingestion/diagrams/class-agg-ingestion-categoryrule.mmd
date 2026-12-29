@@ -1,0 +1,12 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate CategoryRule, no Bounded Context Ingestion (Supporting)
+  accDescr {
+    CategoryRule é o Aggregate Root.
+  }
+  class ent_ingestion_categoryrule_categoryrule["CategoryRule"] {
+    <<Aggregate Root>>
+    id: CategoryRuleId
+    name: string
+    category: string
+  }

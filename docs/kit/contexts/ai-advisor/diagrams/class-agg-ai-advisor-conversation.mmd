@@ -1,0 +1,22 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate Conversation, no Bounded Context On-Demand AI (Generic)
+  accDescr {
+    Conversation é o Aggregate Root.
+    Conversation contém Turn (Value Object).
+  }
+  class ent_ai_advisor_conversation_conversation["Conversation"] {
+    <<Aggregate Root>>
+    id: ConversationId
+    startedAt: DateTime
+    summary: string
+    legend: List~LegendEntry~
+    turns: List~Turn~
+  }
+  class vo_ai_advisor_conversation_turn["Turn"] {
+    <<Value Object>>
+    question: string
+    answer: string
+    answeredAt: DateTime
+  }
+  ent_ai_advisor_conversation_conversation *-- vo_ai_advisor_conversation_turn

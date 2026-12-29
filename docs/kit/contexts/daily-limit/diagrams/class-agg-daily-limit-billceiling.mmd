@@ -1,0 +1,22 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate BillCeiling, no Bounded Context Daily Limit (Core)
+  accDescr {
+    BillCeiling é o Aggregate Root.
+    BillCeiling contém CeilingStatus (Value Object).
+  }
+  class ent_daily_limit_billceiling_billceiling["BillCeiling"] {
+    <<Aggregate Root>>
+    cardId: CardId
+    closing: Date
+    openedOn: Date
+    automatic: Money
+    amount: Money
+    starting: Money
+    committed: Money
+  }
+  class vo_daily_limit_billceiling_ceiling_status["CeilingStatus"] {
+    <<Value Object>>
+    value: Within | AheadOfPace | Exceeded
+  }
+  ent_daily_limit_billceiling_billceiling *-- vo_daily_limit_billceiling_ceiling_status

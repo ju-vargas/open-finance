@@ -1,0 +1,18 @@
+/target/
+**/*.rs.bk
+# dados locais e segredos — nunca versionar
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+.env
+.env.*
+*.pem
+*.key
+secrets/
+# editor / sistema
+.idea/
+.vscode/
+.DS_Store

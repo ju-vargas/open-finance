@@ -1,0 +1,27 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate AnalysisRequest, no Bounded Context On-Demand AI (Generic)
+  accDescr {
+    AnalysisRequest é o Aggregate Root.
+    AnalysisRequest contém AnalysisType (Value Object) e LegendEntry (Value Object).
+  }
+  class ent_ai_advisor_analysisrequest_analysisrequest["AnalysisRequest"] {
+    <<Aggregate Root>>
+    id: AnalysisRequestId
+    type: AnalysisType
+    requestedAt: DateTime
+    aggregatedData: string
+    legend: List~LegendEntry~
+    response: string
+  }
+  class vo_ai_advisor_analysisrequest_analysistype["AnalysisType"] {
+    <<Value Object>>
+    value: string
+  }
+  class vo_ai_advisor_analysisrequest_legendentry["LegendEntry"] {
+    <<Value Object>>
+    label: string
+    name: string
+  }
+  ent_ai_advisor_analysisrequest_analysisrequest *-- vo_ai_advisor_analysisrequest_analysistype
+  ent_ai_advisor_analysisrequest_analysisrequest *-- vo_ai_advisor_analysisrequest_legendentry

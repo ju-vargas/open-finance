@@ -1,0 +1,21 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate Avatar, no Bounded Context Avatar (Supporting)
+  accDescr {
+    Avatar é o Aggregate Root.
+    Avatar contém AvatarState (Value Object).
+  }
+  class ent_avatar_avatar_avatar["Avatar"] {
+    <<Aggregate Root>>
+    id: AvatarId
+    state: AvatarState
+    dailyLimitMet: boolean
+    overdueFixedBills: List~FixedBillId~
+    missedContributions: List~SavingsBoxId~
+  }
+  class vo_avatar_avatar_avatarstate["AvatarState"] {
+    <<Value Object>>
+    value: string
+    color: string
+  }
+  ent_avatar_avatar_avatar *-- vo_avatar_avatar_avatarstate

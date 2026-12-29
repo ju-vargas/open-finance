@@ -1,0 +1,29 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate SavingsGroup, no Bounded Context Goals (Supporting)
+  accDescr {
+    SavingsGroup é o Aggregate Root.
+    SavingsGroup contém BoxShare (Value Object) e GroupMovement (Value Object).
+  }
+  class ent_goals_savingsgroup_savingsgroup["SavingsGroup"] {
+    <<Aggregate Root>>
+    id: SavingsGroupId
+    positions: List~InvestmentPositionId~
+    shares: List~BoxShare~
+    outside: Money
+    pending: List~GroupMovement~
+  }
+  class vo_goals_savingsgroup_boxshare["BoxShare"] {
+    <<Value Object>>
+    savingsBoxId: SavingsBoxId
+    amount: Money
+  }
+  class vo_goals_savingsgroup_groupmovement["GroupMovement"] {
+    <<Value Object>>
+    number: int
+    kind: string
+    amount: Money
+    date: Date
+  }
+  ent_goals_savingsgroup_savingsgroup *-- vo_goals_savingsgroup_boxshare
+  ent_goals_savingsgroup_savingsgroup *-- vo_goals_savingsgroup_groupmovement

@@ -1,0 +1,12 @@
+# Exceções da auditoria, aprovadas pela dona do projeto em 2026-12-20 (CI1 no
+# DECISIONS.md). Todas vêm do Dioxus 0.7.10, sem versão corrigida que ele
+# aceite. Revisar em 2027-03-20 ou quando sair o Dioxus 0.8 estável.
+[advisories]
+ignore = [
+    "RUSTSEC-2025-0057", # fxhash: sem manutenção; só no Android (kuchikiki do wry)
+    "RUSTSEC-2026-0097", # rand 0.7.3: unsound com logger próprio; só no Android
+    "RUSTSEC-2024-0436", # paste: sem manutenção; macro de compilação (image)
+    "RUSTSEC-2024-0370", # proc-macro-error: sem manutenção; macro de compilação (glib-macros)
+    "RUSTSEC-2024-0429", # glib 0.18: unsound no VariantStrIter; GTK3 do webview no Linux
+    "RUSTSEC-2026-0717", # tao 0.34: unsound sem tela X11, no Linux; aprovada em 2026-12-23
+]

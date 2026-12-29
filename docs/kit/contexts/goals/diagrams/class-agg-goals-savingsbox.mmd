@@ -1,0 +1,41 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate SavingsBox, no Bounded Context Goals (Supporting)
+  accDescr {
+    SavingsBox é o Aggregate Root.
+    SavingsBox contém Contribution (Value Object), SavingsBoxMovement (Value Object) e Money (Value Object).
+  }
+  class ent_goals_savingsbox_savingsbox["SavingsBox"] {
+    <<Aggregate Root>>
+    id: SavingsBoxId
+    name: string
+    goal: Money
+    deadline: Date
+    contributionDay: int
+    matchKeyword: string
+    savedAmount: Money
+    monthlyContribution: Money
+    contributions: List~Contribution~
+    closed: boolean
+    savingsGroupId: SavingsGroupId
+  }
+  class vo_goals_savingsbox_contribution["Contribution"] {
+    <<Value Object>>
+    month: YearMonth
+    amount: Money
+    transactionId: TransactionId
+  }
+  class vo_goals_savingsbox_savingsboxmovement["SavingsBoxMovement"] {
+    <<Value Object>>
+    kind: string
+    amount: Money
+    date: Date
+  }
+  class vo_goals_savingsbox_money["Money"] {
+    <<Value Object>>
+    amount: decimal
+    currency: string
+  }
+  ent_goals_savingsbox_savingsbox *-- vo_goals_savingsbox_contribution
+  ent_goals_savingsbox_savingsbox *-- vo_goals_savingsbox_savingsboxmovement
+  ent_goals_savingsbox_savingsbox *-- vo_goals_savingsbox_money

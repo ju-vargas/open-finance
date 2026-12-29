@@ -1,0 +1,53 @@
+[package]
+name = "adapters"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+app = { path = "../app" }
+daily-limit = { path = "../daily-limit", features = ["serde"] }
+ingestion = { path = "../ingestion", features = ["serde"] }
+goals = { path = "../goals", features = ["serde"] }
+avatar = { path = "../avatar", features = ["serde"] }
+wealth = { path = "../wealth", features = ["serde"] }
+ai-advisor = { path = "../ai-advisor", features = ["serde"] }
+rusqlite = { version = "0.44.0", features = ["bundled-sqlcipher-vendored-openssl"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["raw_value"] }
+time = { version = "0.3.55", features = ["formatting", "parsing"] }
+credentials = { path = "../credentials", features = ["serde"] }
+getrandom = "0.4.4"
+# A pasta vazia onde o Claude Code roda (CC4).
+tempfile = "3.27.0"
+keyring-core = "1"
+zeroize = "1.9.2"
+# Cliente HTTP do Pluggy (PL5): bloqueante, com rustls e sem gzip.
+ureq = { version = "3.6.0", default-features = false, features = ["rustls"] }
+percent-encoding = "2.3.2"
+rust_decimal = { version = "1.43.0", default-features = false, features = ["std"] }
+# Data local em America/Sao_Paulo (UI1): base de fusos do sistema no Unix,
+# embutida no Windows.
+jiff = { version = "1.1", default-features = false, features = ["std", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
+# Pasta de dados do usuário (UI2) e SHA-256 do nome do serviço no cofre (UI3).
+directories = "6"
+sha2 = "0.10"
+
+# O cofre nativo de cada sistema (K3). No Linux, o Secret Service pela
+# libdbus compilada junto (`vendored`), sem o zbus (RUSTSEC-2026-0370/0371/0372).
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store = "1"
+
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
+dbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust", "vendored"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rust_decimal_macros = "1.40.0"
+time = { version = "0.3.55", features = ["macros"] }

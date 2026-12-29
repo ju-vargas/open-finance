@@ -1,0 +1,61 @@
+classDiagram
+  direction TB
+  accTitle: Aggregate DailyLimit, no Bounded Context Daily Limit (Core)
+  accDescr {
+    DailyLimit é o Aggregate Root.
+    DailyLimit contém DayLimit (Value Object), ExpectedIncome (Value Object), Money (Value Object), DatedBill (Value Object) e CardBudget (Value Object).
+  }
+  class ent_daily_limit_dailylimit_dailylimit["DailyLimit"] {
+    <<Aggregate Root>>
+    id: DailyLimitId
+    month: YearMonth
+    balance: Money
+    openBills: Money
+    wallet: Money
+    expectedIncomes: List~ExpectedIncome~
+    pendingIncome: Money
+    pendingFixedBills: Money
+    pendingGoalContributions: Money
+    remainingDays: int
+    days: List~DayLimit~
+    closedDays: Map~Date, Money~
+    cardBills: Map~CardId, DatedBill[]~
+  }
+  class vo_daily_limit_dailylimit_daylimit["DayLimit"] {
+    <<Value Object>>
+    date: Date
+    limit: Money
+    spent: Money
+  }
+  class vo_daily_limit_dailylimit_expectedincome["ExpectedIncome"] {
+    <<Value Object>>
+    description: string
+    amount: Money
+    day: int
+    matchKeyword: string
+    received: boolean
+  }
+  class vo_daily_limit_dailylimit_money["Money"] {
+    <<Value Object>>
+    amount: decimal
+    currency: string
+  }
+  class vo_daily_limit_dailylimit_dated_bill["DatedBill"] {
+    <<Value Object>>
+    due: Date
+    owed: Money
+    installments: Money
+    isOpen: boolean
+  }
+  class vo_daily_limit_dailylimit_card_budget["CardBudget"] {
+    <<Value Object>>
+    income: Money
+    fixedBills: Money
+    goalContributions: Money
+    offCard: Money
+  }
+  ent_daily_limit_dailylimit_dailylimit *-- vo_daily_limit_dailylimit_daylimit
+  ent_daily_limit_dailylimit_dailylimit *-- vo_daily_limit_dailylimit_expectedincome
+  ent_daily_limit_dailylimit_dailylimit *-- vo_daily_limit_dailylimit_money
+  ent_daily_limit_dailylimit_dailylimit *-- vo_daily_limit_dailylimit_dated_bill
+  ent_daily_limit_dailylimit_dailylimit *-- vo_daily_limit_dailylimit_card_budget

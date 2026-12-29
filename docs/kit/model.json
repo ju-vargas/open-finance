@@ -1,0 +1,3507 @@
+{
+  "version": "1",
+  "generatedAt": "2026-11-24T19:16:14.146Z",
+  "toolVersion": "dia-export/1",
+  "project": {
+    "id": "01a20eac-70cc-764f-a202-3f21255d187e",
+    "name": "Finanças: o modelo do domínio",
+    "narrative": "É um aplicativo desktop pessoal de gestão financeira local-first e focado em privacidade que responde a uma pergunta principal todo dia: quanto dinheiro você pode gastar hoje sem comprometer suas contas, suas caixinhas ou sua aposentadoria?Ele combina dados do Open Finance e gastos em dinheiro físico para calcular o seu limite diário de forma automática e algorítmica, mostra a saúde financeira de relance por meio de um avatar simples estilo Ditto na tela inicial, acompanha metas de longo prazo, investimentos e aposentadoria, e deixa a IA (Claude) apenas para quando você pedir análises mais profundas, montar orçamentos de caixinhas ou pesquisar sobre suas ações: você conversa com o Claude pela conta logada no Claude Code do seu computador, e o app envia só um resumo com dados agregados e anonimizados e a pergunta que você escrever. As credenciais ficam guardadas apenas no seu computador.\n\nArquitetura e Segurança: Aplicação Desktop/Local-First. Credenciais do Open Finance configuradas via UI e salvas exclusivamente no Keychain/Credential Manager nativo do SO. Chamadas externas ocorrem apenas para o Open Finance e, sob ação explícita do usuário, para o Claude, pelo Claude Code instalado e logado no computador, sem chave de API. O Claude recebe só dados agregados/anonimizados e a pergunta, e roda sem acesso a arquivos, a comandos ou ao banco; pode apenas pesquisar na web.\n\nIngestão (Open Finance + Manual): Busca contas, cartões e transações; deduplica via hash (data + valor + descrição); ignora transferências internas no cálculo de despesa; permite registro manual de gastos em dinheiro físico.\n\nMotor Algorítmico (Core): Calcula o Limite Diário ((Saldo + Receitas - Contas Fixas - Aporte Metas) / Dias Restantes). Gastos reduzem o limite do dia; excessos são diluídos nos dias restantes. Detecta desvios de gastos por médias móveis (ex: acima de 20% da média histórica por categoria).\n\nPlanejamento e Aposentadoria: Gerencia caixinhas com meta e prazo (injetando o aporte mensal no cálculo diário), consolida patrimônio/ações e gera plano de aposentadoria via questionário + cálculo de juros compostos/taxa de retirada.\n\nInterface e Avatar: Telas limpas; tela inicial com avatar estilo Ditto que muda de cor/estado conforme o cumprimento do limite diário e das metas/contas do mês.\n\nIA Sob Demanda: Acionada apenas por clique do usuário para analisar planos de longo prazo, sugerir orçamento de caixinhas e pesquisar informações sobre ações. O usuário conversa com o Claude na própria tela, com sugestões de perguntas, e pode conferir o texto exato que sai. Como reserva, o app monta um pedido que o usuário leva ao claude.ai, e a resposta pode ser colada de volta."
+  },
+  "completeness": {
+    "approvedPhases": [
+      "subdomains",
+      "bounded-contexts",
+      "context-map",
+      "aggregates",
+      "entities-vos",
+      "domain-events"
+    ]
+  },
+  "subdomains": [
+    {
+      "id": "sd-daily-limit",
+      "kind": "subdomain",
+      "label": "Motor de Limite Diário",
+      "description": "Calcula automaticamente quanto o usuário pode gastar hoje: (Saldo + Receitas - Contas Fixas - Aporte Metas) / Dias Restantes. As Contas Fixas vêm do cadastro feito pelo usuário. Os gastos reduzem o limite do dia, os excessos são diluídos nos dias restantes, e desvios por categoria são detectados por médias móveis, por exemplo acima de 20% da média histórica. Core: a narrativa o nomeia como Core, e é a resposta à pergunta principal que o app existe para dar todo dia. É onde se concentra o maior investimento e o que diferencia o produto.",
+      "classification": "core"
+    },
+    {
+      "id": "sd-ingestion",
+      "kind": "subdomain",
+      "label": "Ingestão de Transações e Investimentos",
+      "description": "Reúne do Open Finance as contas, os cartões, as transações e também as posições de investimento e ações, além dos gastos em dinheiro físico registrados à mão. Deduplica por hash (data + valor + descrição) e ignora transferências internas no cálculo de despesa. Supporting: as regras de deduplicação e de transferências internas são específicas e sob medida para alimentar o limite diário e o patrimônio, mas não são o diferencial. O acesso em si ao Open Finance é um serviço externo integrado.",
+      "classification": "supporting"
+    },
+    {
+      "id": "sd-goals",
+      "kind": "subdomain",
+      "label": "Caixinhas, Metas e Contas Fixas",
+      "description": "Gerencia as caixinhas com meta e prazo, determinando o aporte mensal de cada uma, e as contas fixas do mês, que o usuário cadastra no app; o app pode sugerir novas contas fixas ao perceber padrões nas transações, e o usuário as cadastra. Aportes e contas fixas entram no cálculo do limite diário. Supporting: é específica do negócio e alimenta diretamente o Core, mas sozinha não é o que diferencia o app.",
+      "classification": "supporting"
+    },
+    {
+      "id": "sd-wealth-retirement",
+      "kind": "subdomain",
+      "label": "Patrimônio e Aposentadoria",
+      "description": "Consolida o patrimônio e as ações, cujas posições chegam pelo Open Finance via ingestão, e gera o plano de aposentadoria a partir de um questionário e do cálculo de juros compostos e taxa de retirada. Supporting: planejamento de longo prazo necessário à proposta do app, construído sob medida, mas secundário em relação ao limite diário.",
+      "classification": "supporting"
+    },
+    {
+      "id": "sd-health-avatar",
+      "kind": "subdomain",
+      "label": "Saúde Financeira e Avatar",
+      "description": "Mostra a saúde financeira de relance por meio de um avatar estilo Ditto na tela inicial, que muda de cor e de estado conforme o cumprimento do limite diário e das metas e contas do mês. Supporting: é uma forma própria de apresentar o resultado do Core, feita sob medida, mas não é ela que calcula a resposta principal.",
+      "classification": "supporting"
+    },
+    {
+      "id": "sd-ai-advisor",
+      "kind": "subdomain",
+      "label": "Análises por IA sob Demanda",
+      "description": "Acionada apenas por clique do usuário. Analisa planos de longo prazo, sugere orçamento de caixinhas e pesquisa informações sobre ações, numa conversa com o Claude que leva só dados agregados e anonimizados e a pergunta do usuário. Generic: a inteligência é de um provedor externo (Claude), chamado pelo Claude Code do computador, com a conta do usuário, e é acessória ao produto, que deliberadamente não depende dela para o cálculo diário.",
+      "classification": "generic"
+    },
+    {
+      "id": "sd-credentials",
+      "kind": "subdomain",
+      "label": "Credenciais e Privacidade",
+      "description": "Guarda a credencial do Open Finance, configurada pela interface, exclusivamente no Keychain ou Credential Manager nativo do sistema operacional, mantendo os dados no computador do usuário. Generic: o armazenamento seguro de segredos é capacidade-padrão do próprio sistema operacional e deve ser reaproveitado, não construído.",
+      "classification": "generic"
+    }
+  ],
+  "boundedContexts": [
+    {
+      "id": "bc-ingestion",
+      "kind": "bounded-context",
+      "label": "Ingestion",
+      "description": "Traz do Open Finance as contas, os cartões, as transações e as posições de investimento, e recebe os gastos em dinheiro físico registrados à mão. Também deduplica por hash (data + valor + descrição) e marca as transferências internas. Contexto próprio porque fala a língua da origem dos dados: conta, cartão, transação bruta, hash e transferência interna. Nos demais contextos, transação já chega limpa como gasto ou posição.",
+      "subdomainIds": [
+        "sd-ingestion"
+      ]
+    },
+    {
+      "id": "bc-daily-limit",
+      "kind": "bounded-context",
+      "label": "Daily Limit",
+      "description": "Responde quanto o usuário pode gastar hoje: (Saldo + Receitas - Contas Fixas - Aporte Metas) / Dias Restantes. Os gastos reduzem o limite do dia, os excessos são diluídos nos dias restantes, e desvios por categoria são detectados por médias móveis. Contexto próprio porque aqui conta fixa e aporte são apenas valores a deduzir, e o vocabulário é de limite, dias restantes, excesso e desvio. Essa língua não se confunde com a do cadastro de caixinhas nem com a da ingestão.",
+      "subdomainIds": [
+        "sd-daily-limit"
+      ]
+    },
+    {
+      "id": "bc-goals",
+      "kind": "bounded-context",
+      "label": "Goals",
+      "description": "Gerencia as caixinhas com meta e prazo e determina o aporte mensal de cada uma. Também guarda as contas fixas do mês, que o usuário cadastra, inclusive as que o app sugere a partir de padrões nas transações. Contexto separado do Daily Limit porque aqui caixinha e conta fixa são coisas com meta, prazo e cadastro próprios, e não só números a descontar. Também fica separado da aposentadoria porque as metas de longo prazo acompanhadas aqui são as caixinhas, com meta, prazo e aporte mensal, enquanto a aposentadoria é um plano calculado a partir de um questionário, com outra língua.",
+      "subdomainIds": [
+        "sd-goals"
+      ]
+    },
+    {
+      "id": "bc-wealth-retirement",
+      "kind": "bounded-context",
+      "label": "Wealth and Retirement",
+      "description": "Consolida o patrimônio e as ações a partir das posições vindas pelo Open Finance. Também gera o plano de aposentadoria com base num questionário e no cálculo de juros compostos e taxa de retirada. Contexto próprio porque fala de patrimônio, posição, rentabilidade e taxa de retirada no longo prazo, uma língua diferente da do limite do dia; e separado das caixinhas porque o plano de aposentadoria não é uma caixinha com meta, prazo e aporte mensal, e sim um plano calculado a partir do questionário.",
+      "subdomainIds": [
+        "sd-wealth-retirement"
+      ]
+    },
+    {
+      "id": "bc-avatar",
+      "kind": "bounded-context",
+      "label": "Avatar",
+      "description": "Mostra a saúde financeira de relance na tela inicial, com um avatar estilo Ditto que muda de cor e de estado conforme o cumprimento do limite diário e das metas e contas do mês. Contexto próprio porque sua língua é a do estado e da cor do avatar: ele interpreta resultados de outros contextos sem calcular nenhum deles.",
+      "subdomainIds": [
+        "sd-health-avatar"
+      ]
+    },
+    {
+      "id": "bc-ai-advisor",
+      "kind": "bounded-context",
+      "label": "On-Demand AI",
+      "description": "Atende aos pedidos explícitos do usuário: analisar planos de longo prazo, sugerir orçamento de caixinhas e pesquisar informações sobre ações, numa conversa com o Claude que leva só dados agregados e anonimizados e a pergunta. Como reserva, monta um pedido que o usuário leva ao claude.ai e cuja resposta pode colar de volta. Contexto separado porque fala a língua de pedido, análise e sugestão, e porque protege o restante do modelo da linguagem do provedor externo.",
+      "subdomainIds": [
+        "sd-ai-advisor"
+      ]
+    },
+    {
+      "id": "bc-credentials",
+      "kind": "bounded-context",
+      "label": "Credentials",
+      "description": "Recebe pela interface a credencial do Open Finance e a guarda exclusivamente no Keychain ou Credential Manager do sistema operacional. Contexto próprio porque sua língua é de segredo e chave, sem relação com dinheiro, metas ou limite.",
+      "subdomainIds": [
+        "sd-credentials"
+      ]
+    }
+  ],
+  "contextMap": [
+    {
+      "id": "rel-credentials-ingestion",
+      "to": "bc-ingestion",
+      "from": "bc-credentials",
+      "kind": "context-map-relation",
+      "description": "Ingestion precisa da credencial do Open Finance para buscar contas, cartões, transações e posições, e a obtém pelo serviço que Credentials expõe sobre o Keychain ou Credential Manager do sistema operacional. Credentials é upstream; Ingestion, downstream, sem guardar o segredo.",
+      "relationship": "open-host-service"
+    },
+    {
+      "id": "rel-ingestion-daily-limit",
+      "to": "bc-daily-limit",
+      "from": "bc-ingestion",
+      "kind": "context-map-relation",
+      "description": "Daily Limit (cliente) precisa do saldo, da fatura em aberto dos cartões, das receitas e dos gastos, já deduplicados e sem as transferências internas, para calcular o limite do dia, reduzi-lo a cada gasto e detectar desvios por categoria. Ingestion (fornecedor) entrega esses dados limpos no formato que o Core requer, incluindo os gastos em dinheiro físico registrados à mão.",
+      "relationship": "customer-supplier"
+    },
+    {
+      "id": "rel-ingestion-goals",
+      "to": "bc-goals",
+      "from": "bc-ingestion",
+      "kind": "context-map-relation",
+      "description": "Goals lê as transações limpas que Ingestion publica para perceber padrões e sugerir contas fixas ao usuário, que as cadastra, e para reconhecer pagamentos de contas fixas e aportes. Também lê as posições de investimento, para dividir entre as caixinhas o dinheiro que o banco guarda sob um mesmo nome. Ingestion é upstream; Goals, downstream conformista, que usa os dados como vêm.",
+      "relationship": "conformist"
+    },
+    {
+      "id": "rel-ingestion-wealth-retirement",
+      "to": "bc-wealth-retirement",
+      "from": "bc-ingestion",
+      "kind": "context-map-relation",
+      "description": "Wealth and Retirement (cliente) consolida o patrimônio e as ações a partir das posições de investimento que Ingestion (fornecedor) traz do Open Finance e entrega já como posição. Ingestion é upstream; Wealth and Retirement, downstream.",
+      "relationship": "customer-supplier"
+    },
+    {
+      "id": "rel-goals-daily-limit",
+      "to": "bc-daily-limit",
+      "from": "bc-goals",
+      "kind": "context-map-relation",
+      "description": "Daily Limit (cliente) deduz do cálculo as contas fixas cadastradas e o aporte mensal de cada caixinha, que Goals (fornecedor) determina e entrega como valores a descontar. Goals é upstream; Daily Limit, downstream, sem depender do cadastro de meta e prazo.",
+      "relationship": "customer-supplier"
+    },
+    {
+      "id": "rel-daily-limit-avatar",
+      "to": "bc-avatar",
+      "from": "bc-daily-limit",
+      "kind": "context-map-relation",
+      "description": "Avatar muda de cor e de estado conforme o cumprimento do limite diário e adota o resultado como Daily Limit o publica, sem calculá-lo. Daily Limit é upstream; Avatar, downstream conformista.",
+      "relationship": "conformist"
+    },
+    {
+      "id": "rel-goals-avatar",
+      "to": "bc-avatar",
+      "from": "bc-goals",
+      "kind": "context-map-relation",
+      "description": "Avatar também reflete o cumprimento das metas e contas do mês, que lê de Goals como vem, sem calcular nada. Goals é upstream; Avatar, downstream conformista.",
+      "relationship": "conformist"
+    },
+    {
+      "id": "rel-wealth-retirement-ai-advisor",
+      "to": "bc-ai-advisor",
+      "from": "bc-wealth-retirement",
+      "kind": "context-map-relation",
+      "description": "Quando o usuário pede, On-Demand AI lê o plano de aposentadoria, o patrimônio e as ações de Wealth and Retirement para analisar planos de longo prazo e pesquisar informações sobre as ações, agregando e anonimizando os dados no resumo da conversa ou no pedido que o usuário leva ao Claude. Wealth and Retirement é upstream; On-Demand AI, downstream conformista.",
+      "relationship": "conformist"
+    },
+    {
+      "id": "rel-goals-ai-advisor",
+      "to": "bc-ai-advisor",
+      "from": "bc-goals",
+      "kind": "context-map-relation",
+      "description": "Para sugerir orçamento de caixinhas sob demanda, On-Demand AI lê as caixinhas, metas, prazos e contas fixas de Goals, agregando e anonimizando os dados no resumo da conversa ou no pedido que o usuário leva ao Claude. Goals é upstream; On-Demand AI, downstream conformista, e a sugestão volta ao usuário sem que Goals dependa do modelo de On-Demand AI.",
+      "relationship": "conformist"
+    },
+    {
+      "id": "rel-daily-limit-ai-advisor",
+      "to": "bc-ai-advisor",
+      "from": "bc-daily-limit",
+      "kind": "context-map-relation",
+      "description": "Ao começar uma conversa, On-Demand AI lê de Daily Limit o limite e o gasto de hoje e os totais por categoria e mês, com a média, agregando e anonimizando os dados no resumo. Nenhuma compra é lida. Daily Limit é upstream; On-Demand AI, downstream conformista.",
+      "relationship": "conformist"
+    }
+  ],
+  "aggregates": [
+    {
+      "id": "agg-ingestion-account",
+      "kind": "aggregate",
+      "label": "Account",
+      "invariants": [],
+      "rootEntity": "Account",
+      "description": "Account tem ciclo de vida próprio e é atualizada a cada busca no Open Finance, sem mexer nas transações, que a referenciam por identidade. A mudança do saldo é uma consequência no DailyLimit, que reage por consistência eventual ao que Ingestion entrega como fornecedor, segundo o Context Map.",
+      "boundedContextId": "bc-ingestion",
+      "consistencyBoundary": "Os dados de uma conta trazida do Open Finance e o seu saldo são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-ingestion-card",
+      "kind": "aggregate",
+      "label": "Card",
+      "invariants": [],
+      "rootEntity": "Card",
+      "description": "Card tem ciclo de vida próprio, vindo do Open Finance, e as transações feitas nele o referenciam por identidade. Ele guarda a fatura em aberto: o limite usado menos as parcelas futuras, nunca abaixo de zero. Guarda também as parcelas futuras que o banco já informa, trocadas inteiras a cada sincronização; elas não são gasto, não levantam evento e viram Transaction quando a data chega. A mudança da fatura é uma consequência no DailyLimit, que reage por consistência eventual descontando-a do saldo. O comando SetBillingCycle guarda os dias de fechamento e de vencimento que o usuário informa, sem levantar evento.",
+      "boundedContextId": "bc-ingestion",
+      "consistencyBoundary": "Os dados de um cartão trazido do Open Finance são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-ingestion-transaction",
+      "kind": "aggregate",
+      "label": "Transaction",
+      "invariants": [
+        "O hash da transação é formado por data + valor + descrição.",
+        "Uma transação marcada como transferência interna não entra no cálculo de despesa."
+      ],
+      "rootEntity": "Transaction",
+      "description": "Transaction isola cada transação bruta com o seu hash e a sua classificação, e referencia conta ou cartão por identidade. Deduplicar por hash é condição para executar o comando de registrar uma transação importada do Open Finance: antes de registrá-la, a importação confere se já existe outra Transaction com o mesmo hash e, se existe, não a registra de novo. O registro de uma transação é uma consequência no DailyLimit e no SpendingCategory, que reagem por consistência eventual aos dados limpos que Ingestion entrega como fornecedor; Goals também lê as transações, como conformista, para sugerir contas fixas e para reconhecer o pagamento de uma FixedBill e a transferência de aporte de uma SavingsBox, que reagem por consistência eventual. Entram as transações já lançadas e, do cartão, também as pendentes com data até hoje. Uma transação pode ser saque em dinheiro, que não é gasto: o dinheiro vai para a carteira. O comando CorrectInternalTransfer corrige a marca de transferência interna, hoje quando a sincronização encontra o par de uma transferência entre contas do próprio usuário, e os consumidores reagem a TransactionReclassified. A transação guarda o nome da contraparte quando a fonte o informa; esse nome não entra no hash. Se ele só chega numa sincronização posterior, a transação já gravada o recebe e levanta CounterpartyIdentified. O comando ChangeCategory troca a categoria de um gasto por outra, que já existe ou é nova, a pedido do usuário, e levanta CategoryChanged; uma entrada, um saque ou uma transferência interna não troca de categoria, e uma sincronização posterior não desfaz a troca. A troca vale para as outras transações com o mesmo nome, pela CategoryRule, ou só para esta, se o usuário escolher: nesse caso, nenhuma CategoryRule muda a categoria dela depois. O comando AnnotateExpense guarda ou apaga a nota do usuário num gasto, sem levantar evento; a nota não entra na descrição nem no hash. O comando MarkOneOff diz que um gasto não vai se repetir, e ele sai da média do CardBudget, sem levantar evento.",
+      "boundedContextId": "bc-ingestion",
+      "consistencyBoundary": "Os dados de uma transação trazida do Open Finance, o seu hash e a marca de transferência interna são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-ingestion-cashexpense",
+      "kind": "aggregate",
+      "label": "CashExpense",
+      "invariants": [],
+      "rootEntity": "CashExpense",
+      "description": "CashExpense tem ciclo de vida próprio: nasce do registro manual do usuário, fora do Open Finance. A deduplicação por hash não se aplica a ele: dois gastos em dinheiro físico com a mesma data, o mesmo valor e a mesma descrição são aceitos como registros distintos. O registro é uma consequência no DailyLimit e no SpendingCategory, que reagem por consistência eventual ao que Ingestion entrega, como as demais despesas. O comando ChangeCategory troca a categoria dele por outra, que já existe ou é nova, a pedido do usuário, e levanta CategoryChanged. O comando AnnotateExpense guarda ou apaga a nota do usuário, sem levantar evento.",
+      "boundedContextId": "bc-ingestion",
+      "consistencyBoundary": "Os dados de um gasto em dinheiro físico registrado à mão são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-ingestion-categoryrule",
+      "kind": "aggregate",
+      "label": "CategoryRule",
+      "invariants": [
+        "Só existe uma CategoryRule por nome de loja, sem diferenciar maiúsculas, acentos nem o número da parcela."
+      ],
+      "rootEntity": "CategoryRule",
+      "description": "CategoryRule diz que as compras com um nome vão para uma categoria. O comando SetCategoryRule cria a regra do nome ou troca a categoria dela, na tela de regras ou quando o usuário troca a categoria de uma transação; RemoveCategoryRule apaga a regra e não muda os gastos já categorizados. Uma transação nova que é gasto já é importada na categoria da regra, depois da marca de transferência interna; as já importadas, menos as que o usuário mudou sozinhas, são trocadas por ChangeCategory, uma por transação, ao salvar a regra e no fim de cada sincronização. Pix e transferências não têm regra, porque gastos diferentes têm a mesma descrição, e a regra não alcança CashExpense. CategoryRule não levanta eventos.",
+      "boundedContextId": "bc-ingestion",
+      "consistencyBoundary": "O nome da loja e a categoria da regra são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-ingestion-investmentposition",
+      "kind": "aggregate",
+      "label": "InvestmentPosition",
+      "invariants": [],
+      "rootEntity": "InvestmentPosition",
+      "description": "InvestmentPosition tem ciclo de vida próprio, atualizado a cada busca no Open Finance. Guarda o saldo e, quando o banco informa, o valor aplicado. A mudança de uma posição é uma consequência no Wealth, que reage por consistência eventual ao que Ingestion entrega como fornecedor, e no SavingsGroup do Goals, que reage às posições com o nome do grupo.",
+      "boundedContextId": "bc-ingestion",
+      "consistencyBoundary": "Os dados de uma posição de investimento ou de ação trazida do Open Finance são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-daily-limit-dailylimit",
+      "kind": "aggregate",
+      "label": "DailyLimit",
+      "invariants": [
+        "Em cada prazo, o limite diário é (Saldo + Receitas que caem no prazo − Contas Fixas que vencem no prazo − Aportes das metas a fazer) dividido pelos dias do prazo; vale o menor entre os prazos.",
+        "Receitas, contas fixas e aportes já ocorridos no mês não entram no cálculo, porque já estão refletidos no saldo.",
+        "Cada gasto reduz o limite do dia no valor do gasto.",
+        "O gasto que passa do limite do dia é diluído nos dias restantes, reduzindo o limite de cada um deles.",
+        "Uma receita só conta a partir do dia dela: além do fim do mês, há um prazo até a véspera de cada receita deste mês e do próximo, e a receita atrasada não conta até cair.",
+        "Com as datas de algum cartão, há também um prazo que passa por todo o mês que vem, até a véspera da primeira receita do mês seguinte a ele, com todas as faturas devidas; nos outros prazos, só pesam as faturas que vencem neles."
+      ],
+      "rootEntity": "DailyLimit",
+      "description": "DailyLimit agrupa o limite de hoje e o dos dias restantes porque só olhando todos eles juntos se dilui o excesso de um dia nos seguintes. Saldo, receitas e gastos chegam de Ingestion, e as contas fixas ainda a pagar e os aportes ainda a fazer no mês chegam de Goals como valores a descontar; DailyLimit reage a eles por consistência eventual, segundo as relações cliente-fornecedor do Context Map. O cumprimento do limite é uma consequência no Avatar, que reage por consistência eventual ao que DailyLimit publica. O usuário cadastra as receitas esperadas do mês (RegisterExpectedIncome, RemoveExpectedIncome), reconhecidas quando o depósito chega, pela palavra-chave na descrição ou no nome de quem pagou, e o dinheiro da carteira (AdjustWallet), que entra no saldo; a fatura em aberto dos cartões sai do saldo. Na virada do dia, ele guarda o último limite do dia que fecha, que não muda mais (§62); nenhum evento avisa disso. As faturas com vencimento chegam de Ingestion em CardBillsUpdated; a compra no cartão sempre pesa em algum dos dois prazos, e a parcela que já estava reservada não conta como gasto do dia em que chega.",
+      "boundedContextId": "bc-daily-limit",
+      "consistencyBoundary": "Os valores-base do mês (saldo, receitas a receber, contas fixas a pagar e aportes a fazer), os dias restantes, o limite de cada dia que resta e os gastos do dia são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-daily-limit-spendingcategory",
+      "kind": "aggregate",
+      "label": "SpendingCategory",
+      "invariants": [
+        "A média histórica da categoria é a média móvel dos gastos dela nos 3 meses anteriores.",
+        "O gasto da categoria acima de 20% da sua média histórica é detectado como desvio."
+      ],
+      "rootEntity": "SpendingCategory",
+      "description": "SpendingCategory agrupa o histórico e a média de cada categoria porque o desvio só se decide comparando o gasto com a média da própria categoria. Os gastos chegam de Ingestion, e SpendingCategory reage a eles por consistência eventual. Uma transferência interna corrigida (TransactionReclassified) entra ou sai do histórico. Quando o usuário troca a categoria de um gasto (CategoryChanged), ele sai do histórico da categoria antiga e entra no da nova, no mês dele, uma categoria por transação; um desvio já detectado não é desfeito.",
+      "boundedContextId": "bc-daily-limit",
+      "consistencyBoundary": "O histórico de gastos de uma categoria, a sua média móvel e os desvios detectados são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-daily-limit-billceiling",
+      "kind": "aggregate",
+      "label": "BillCeiling",
+      "invariants": [
+        "Há um só BillCeiling por cartão e fechamento.",
+        "O teto fica entre zero e o valor automático, que não muda até a fatura fechar.",
+        "O teto só avisa: não muda o limite do dia nem recusa uma compra."
+      ],
+      "rootEntity": "BillCeiling",
+      "description": "BillCeiling diz até quanto comprar na fatura aberta de um cartão. O app o abre quando a fatura abre, com o que já está nela, as parcelas que ainda entram e o menor entre o que o DailyLimit deixa gastar até a véspera do fechamento e o que cabe no CardBudget. O comando SetBillCeiling baixa o valor, ou volta até o automático. As compras são lidas do Card de Ingestion, por identidade.",
+      "boundedContextId": "bc-daily-limit",
+      "consistencyBoundary": "O histórico de gastos de uma categoria, a sua média móvel e os desvios detectados são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-goals-savingsbox",
+      "kind": "aggregate",
+      "label": "SavingsBox",
+      "invariants": [
+        "Toda caixinha tem uma meta e um prazo.",
+        "O aporte mensal é (meta − valor já guardado) dividido pelos meses restantes até o prazo, recalculado a cada mês."
+      ],
+      "rootEntity": "SavingsBox",
+      "description": "SavingsBox agrupa a meta, o prazo, o valor guardado e o aporte mensal porque o aporte só é válido em relação ao que falta para a meta e ao prazo da própria caixinha. O aporte do mês é registrado por consistência eventual: SavingsBox reage quando chega de Ingestion, lida como conformista, a transferência correspondente nas transações do Open Finance. A mudança do aporte mensal é uma consequência no DailyLimit, que reage por consistência eventual ao valor a descontar que Goals entrega; o cumprimento da meta do mês chega ao Avatar, que reage por consistência eventual ao que Goals publica. O aporte do mês é calculado sobre o valor guardado no começo do mês e fica fixo durante o mês; se o valor guardado chega à meta antes de os aportes do mês somarem o aporte mensal, ele passa a zero (§59). O usuário edita ou encerra a caixinha (UpdateSavingsBox, CloseSavingsBox). Rendimentos e resgates mudam o valor guardado (SavingsBoxBalanceUpdated). Passado o dia do aporte sem ele, a caixinha levanta ContributionMissed. Uma caixinha pode seguir um SavingsGroup do banco e reage às partes que ele publica.",
+      "boundedContextId": "bc-goals",
+      "consistencyBoundary": "A meta, o prazo, o valor já guardado, os aportes registrados e o aporte mensal de uma caixinha são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-goals-fixedbill",
+      "kind": "aggregate",
+      "label": "FixedBill",
+      "invariants": [
+        "Uma conta fixa só passa a existir quando o usuário a cadastra; a sugestão do app não a cria sozinha."
+      ],
+      "rootEntity": "FixedBill",
+      "description": "FixedBill tem ciclo de vida próprio, do cadastro feito pelo usuário. O app sugere contas fixas ao perceber padrões nas transações que lê de Ingestion como conformista, e a sugestão só vira FixedBill pelo cadastro. A conta fixa fica paga no mês por consistência eventual: FixedBill reage quando chega de Ingestion a transação do pagamento correspondente vinda do Open Finance. O valor da conta ainda a pagar no mês é uma consequência no DailyLimit, que reage por consistência eventual ao que Goals entrega; o cumprimento das contas do mês chega ao Avatar por consistência eventual. O usuário edita ou remove a conta (UpdateFixedBill, RemoveFixedBill); a conta removida não é apagada e não reage mais. Ao ser cadastrada ou editada, a conta procura o pagamento do mês já importado. Passado o dia do vencimento sem pagamento, a conta levanta FixedBillOverdue.",
+      "boundedContextId": "bc-goals",
+      "consistencyBoundary": "Os dados de uma conta fixa cadastrada e a sua situação no mês (a pagar ou paga) são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-goals-savingsgroup",
+      "kind": "aggregate",
+      "label": "SavingsGroup",
+      "invariants": [
+        "A soma das partes das caixinhas, da parte fora das caixinhas e dos movimentos ainda sem caixinha é igual ao total que o banco informa sob o nome do grupo.",
+        "Há no máximo um grupo por nome de investimento.",
+        "O rendimento é dividido entre as partes na proporção do que cada uma tem.",
+        "Um grupo desligado não tem posições, partes, parte fora nem movimentos, e ignora as posições do banco."
+      ],
+      "rootEntity": "SavingsGroup",
+      "description": "SavingsGroup representa o dinheiro que o banco informa sob um mesmo nome de investimento e como esse total se divide entre as caixinhas e uma parte fora das caixinhas. Reage por consistência eventual às posições de Ingestion com o nome do grupo: aplicação ou resgate novo vira um movimento sem caixinha, e o resto da mudança é rendimento. O usuário atribui cada movimento a uma caixinha ou ao fora (AssignGroupMovement), ou dividi-lo antes (SplitGroupMovement). A caixinha reage às partes que o grupo publica; se ela recusar, o que o grupo segurou volta. O usuário pode mover um valor entre o fora e uma caixinha (MoveGroupShare), sem mudar o total; a caixinha fica com a parte nova como numa edição, sem aporte nem rendimento (§48). O usuário pode desligar o grupo (RemoveSavingsGroup): ele fica vazio e desligado, as caixinhas voltam a ser manuais, e o mesmo nome pode ser ligado de novo (§47).",
+      "boundedContextId": "bc-goals",
+      "consistencyBoundary": "As posições lidas, as partes das caixinhas, a parte fora e os movimentos sem caixinha de um grupo são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-wealth-retirement-wealth",
+      "kind": "aggregate",
+      "label": "Wealth",
+      "invariants": [
+        "O patrimônio consolidado é a soma do valor das posições de investimento e de ações consolidadas."
+      ],
+      "rootEntity": "Wealth",
+      "description": "Wealth agrupa as posições consolidadas e o total porque o patrimônio só é válido em relação às posições que o compõem. As posições chegam de Ingestion, e Wealth reage a elas por consistência eventual; On-Demand AI o lê como conformista quando o usuário pede.",
+      "boundedContextId": "bc-wealth-retirement",
+      "consistencyBoundary": "As posições de investimento e de ações consolidadas e o total do patrimônio são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-wealth-retirement-retirementplan",
+      "kind": "aggregate",
+      "label": "RetirementPlan",
+      "invariants": [
+        "O plano de aposentadoria é calculado a partir das respostas do questionário, com juros compostos e taxa de retirada.",
+        "A taxa de retirada usada no cálculo é a informada pelo usuário no questionário."
+      ],
+      "rootEntity": "RetirementPlan",
+      "description": "RetirementPlan agrupa o questionário e o plano porque o plano só é válido em relação às respostas que o geraram, entre elas a taxa de retirada, e tem ciclo de vida próprio, separado do patrimônio.",
+      "boundedContextId": "bc-wealth-retirement",
+      "consistencyBoundary": "As respostas do questionário, incluindo a taxa de retirada, e o plano de aposentadoria calculado a partir delas são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-avatar-avatar",
+      "kind": "aggregate",
+      "label": "Avatar",
+      "invariants": [
+        "O avatar tem três estados: bem, atenção e mal.",
+        "O avatar fica bem quando o limite do dia e as metas e contas do mês estão cumpridos, em atenção quando um dos dois falhou e mal quando os dois falharam."
+      ],
+      "rootEntity": "Avatar",
+      "description": "Avatar guarda só o seu estado e interpreta resultados sem calculá-los. O cumprimento do limite chega do DailyLimit, e o das metas e contas do mês chega de Goals; Avatar reage a eles por consistência eventual, como conformista, segundo o Context Map. As pendências do mês são as contas atrasadas (FixedBillOverdue) e os aportes perdidos (ContributionMissed); o pagamento, o aporte, a remoção da conta ou o encerramento da caixinha tiram a pendência. O Avatar não levanta eventos.",
+      "boundedContextId": "bc-avatar",
+      "consistencyBoundary": "O estado e a cor do avatar e o cumprimento que os determina são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-ai-advisor-analysisrequest",
+      "kind": "aggregate",
+      "label": "AnalysisRequest",
+      "invariants": [
+        "Um pedido só é criado por ação explícita do usuário.",
+        "Um pedido é de um destes tipos: analisar planos de longo prazo, sugerir orçamento de caixinhas ou pesquisar informações sobre ações.",
+        "O texto do pedido leva apenas dados agregados e anonimizados; nomes e identificadores ficam só na legenda local."
+      ],
+      "rootEntity": "AnalysisRequest",
+      "description": "AnalysisRequest isola cada pedido sob demanda. Os dados vêm da leitura de Wealth, RetirementPlan e Goals, como conformista, no momento do pedido. É o caminho de reserva da Conversation: o texto do pedido é mostrado ao usuário, que o confere, copia e leva ao claude.ai, e pode colar a resposta de volta. O pedido guarda, só no computador, a legenda que liga cada rótulo do texto (\"Caixinha 1\") ao nome real. Ficam os 20 pedidos mais recentes. A sugestão de orçamento volta ao usuário sem alterar as caixinhas.",
+      "boundedContextId": "bc-ai-advisor",
+      "consistencyBoundary": "Um pedido do usuário, o texto montado, a legenda local e a resposta colada pelo usuário são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-ai-advisor-conversation",
+      "kind": "aggregate",
+      "label": "Conversation",
+      "invariants": [
+        "O que sai do computador leva apenas dados agregados e anonimizados e a pergunta do usuário; os nomes de caixinhas, contas fixas e categorias próprias saem como rótulos.",
+        "Uma pergunta com CPF, CNPJ, cartão, telefone, e-mail, UUID ou 9 dígitos seguidos é recusada.",
+        "Uma conversa guardada tem de 1 a 20 perguntas, todas respondidas.",
+        "O resumo e a legenda não mudam durante a conversa."
+      ],
+      "rootEntity": "Conversation",
+      "description": "Conversation reúne o resumo das finanças, a legenda local e as perguntas respondidas pelo Claude. Só começa por ação explícita do usuário. O resumo é lido de DailyLimit, SpendingCategory, SavingsBox, FixedBill, Wealth e RetirementPlan, como conformista, ao começar. Uma pergunta parada ou que falhou não é guardada. Tudo fica com rótulos, como foi enviado, e os nomes só voltam na tela. Ficam as 20 conversas mais recentes. O Claude não muda nada no app.",
+      "boundedContextId": "bc-ai-advisor",
+      "consistencyBoundary": "O resumo, a legenda local e as perguntas com as suas respostas são mantidos consistentes na mesma transação."
+    },
+    {
+      "id": "agg-credentials-credential",
+      "kind": "aggregate",
+      "label": "Credential",
+      "invariants": [
+        "Uma credencial é do Open Finance.",
+        "O segredo da credencial é guardado exclusivamente no Keychain ou Credential Manager do sistema operacional."
+      ],
+      "rootEntity": "Credential",
+      "description": "Credential tem ciclo de vida próprio, configurado pela interface. Ingestion obtém o segredo pela chamada ao serviço que Credentials expõe, sem guardá-lo. O comando RemoveCredential apaga o registro e o segredo do cofre; remover a credencial do Open Finance apaga também a lista de conexões.",
+      "boundedContextId": "bc-credentials",
+      "consistencyBoundary": "O registro de uma credencial configurada pela interface e a referência ao segredo no cofre do sistema operacional são mantidos consistentes na mesma transação."
+    }
+  ],
+  "entities": [
+    {
+      "id": "ent-ingestion-account-account",
+      "kind": "entity",
+      "label": "Account",
+      "isRoot": true,
+      "identity": "AccountId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "AccountId"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "type",
+          "type": "AccountType"
+        },
+        {
+          "name": "balance",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-ingestion-account",
+      "description": "Raiz do Aggregate; conta trazida do Open Finance com o seu saldo, atualizada a cada busca."
+    },
+    {
+      "id": "ent-ingestion-card-card",
+      "kind": "entity",
+      "label": "Card",
+      "isRoot": true,
+      "identity": "CardId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "CardId"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "openBill",
+          "type": "Money"
+        },
+        {
+          "name": "futureInstallments",
+          "type": "FutureInstallment[]"
+        },
+        {
+          "name": "billingCycle",
+          "type": "BillingCycle"
+        },
+        {
+          "name": "datedBills",
+          "type": "DatedBill[]"
+        }
+      ],
+      "aggregateId": "agg-ingestion-card",
+      "description": "Raiz do Aggregate; cartão trazido do Open Finance, referenciado por identidade pelas transações feitas nele."
+    },
+    {
+      "id": "ent-ingestion-transaction-transaction",
+      "kind": "entity",
+      "label": "Transaction",
+      "isRoot": true,
+      "identity": "TransactionId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "TransactionId"
+        },
+        {
+          "name": "accountId",
+          "type": "AccountId"
+        },
+        {
+          "name": "cardId",
+          "type": "CardId"
+        },
+        {
+          "name": "date",
+          "type": "Date"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "category",
+          "type": "string"
+        },
+        {
+          "name": "hash",
+          "type": "TransactionHash"
+        },
+        {
+          "name": "isInternalTransfer",
+          "type": "boolean"
+        },
+        {
+          "name": "isCashWithdrawal",
+          "type": "boolean"
+        },
+        {
+          "name": "counterpartyIsSelf",
+          "type": "boolean"
+        },
+        {
+          "name": "isOneOff",
+          "type": "boolean"
+        }
+      ],
+      "aggregateId": "agg-ingestion-transaction",
+      "description": "Raiz do Aggregate; transação bruta do Open Finance, ligada a uma conta ou a um cartão por identidade, com o hash de deduplicação e a marca de transferência interna, que a tira do cálculo de despesa."
+    },
+    {
+      "id": "ent-ingestion-cashexpense-cashexpense",
+      "kind": "entity",
+      "label": "CashExpense",
+      "isRoot": true,
+      "identity": "CashExpenseId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "CashExpenseId"
+        },
+        {
+          "name": "date",
+          "type": "Date"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "category",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ingestion-cashexpense",
+      "description": "Raiz do Aggregate; gasto em dinheiro físico registrado à mão, sem deduplicação por hash: registros iguais são distintos."
+    },
+    {
+      "id": "ent-ingestion-categoryrule-categoryrule",
+      "kind": "entity",
+      "label": "CategoryRule",
+      "isRoot": true,
+      "identity": "CategoryRuleId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "CategoryRuleId"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "category",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ingestion-categoryrule",
+      "description": "Raiz do Aggregate; a identidade é o nome da loja normalizado, sem maiúsculas, acentos nem o número da parcela."
+    },
+    {
+      "id": "ent-ingestion-investmentposition-investmentposition",
+      "kind": "entity",
+      "label": "InvestmentPosition",
+      "isRoot": true,
+      "identity": "InvestmentPositionId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "InvestmentPositionId"
+        },
+        {
+          "name": "assetName",
+          "type": "string"
+        },
+        {
+          "name": "ticker",
+          "type": "string"
+        },
+        {
+          "name": "quantity",
+          "type": "decimal"
+        },
+        {
+          "name": "value",
+          "type": "Money"
+        },
+        {
+          "name": "applied",
+          "type": "Money"
+        },
+        {
+          "name": "assetClass",
+          "type": "AssetClass"
+        }
+      ],
+      "aggregateId": "agg-ingestion-investmentposition",
+      "description": "Raiz do Aggregate; posição de investimento ou de ação trazida do Open Finance, atualizada a cada busca."
+    },
+    {
+      "id": "ent-daily-limit-dailylimit-dailylimit",
+      "kind": "entity",
+      "label": "DailyLimit",
+      "isRoot": true,
+      "identity": "DailyLimitId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "DailyLimitId"
+        },
+        {
+          "name": "month",
+          "type": "YearMonth"
+        },
+        {
+          "name": "balance",
+          "type": "Money"
+        },
+        {
+          "name": "openBills",
+          "type": "Money"
+        },
+        {
+          "name": "wallet",
+          "type": "Money"
+        },
+        {
+          "name": "expectedIncomes",
+          "type": "List<ExpectedIncome>"
+        },
+        {
+          "name": "pendingIncome",
+          "type": "Money"
+        },
+        {
+          "name": "pendingFixedBills",
+          "type": "Money"
+        },
+        {
+          "name": "pendingGoalContributions",
+          "type": "Money"
+        },
+        {
+          "name": "remainingDays",
+          "type": "int"
+        },
+        {
+          "name": "days",
+          "type": "List<DayLimit>"
+        },
+        {
+          "name": "closedDays",
+          "type": "Map<Date, Money>"
+        },
+        {
+          "name": "cardBills",
+          "type": "Map<CardId, DatedBill[]>"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-dailylimit",
+      "description": "Raiz do Aggregate; guarda os valores-base do mês ainda por ocorrer e o limite de cada dia restante, calculado como (Saldo + Receitas a receber − Contas Fixas a pagar − Aportes a fazer) / Dias Restantes, diluindo o excesso de um dia nos seguintes. Guarda também o último limite de cada dia do mês que já passou. Faz a mesma conta até a véspera de cada receita e, com as datas de algum cartão, por todo o mês que vem, e usa o menor resultado."
+    },
+    {
+      "id": "ent-daily-limit-spendingcategory-spendingcategory",
+      "kind": "entity",
+      "label": "SpendingCategory",
+      "isRoot": true,
+      "identity": "SpendingCategoryId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "SpendingCategoryId"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "monthlySpending",
+          "type": "List<MonthlySpending>"
+        },
+        {
+          "name": "historicalAverage",
+          "type": "Money"
+        },
+        {
+          "name": "deviations",
+          "type": "List<Deviation>"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-spendingcategory",
+      "description": "Raiz do Aggregate; mantém o histórico da categoria e a média móvel dos 3 meses anteriores, e detecta desvio quando o gasto passa 20% da média."
+    },
+    {
+      "id": "ent-daily-limit-billceiling-billceiling",
+      "kind": "entity",
+      "label": "BillCeiling",
+      "isRoot": true,
+      "identity": "CardId + closing",
+      "attributes": [
+        {
+          "name": "cardId",
+          "type": "CardId"
+        },
+        {
+          "name": "closing",
+          "type": "Date"
+        },
+        {
+          "name": "openedOn",
+          "type": "Date"
+        },
+        {
+          "name": "automatic",
+          "type": "Money"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "starting",
+          "type": "Money"
+        },
+        {
+          "name": "committed",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-billceiling",
+      "description": "Raiz do Aggregate; guarda o teto, o valor automático e o que já está comprometido na fatura."
+    },
+    {
+      "id": "ent-goals-savingsbox-savingsbox",
+      "kind": "entity",
+      "label": "SavingsBox",
+      "isRoot": true,
+      "identity": "SavingsBoxId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "SavingsBoxId"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "goal",
+          "type": "Money"
+        },
+        {
+          "name": "deadline",
+          "type": "Date"
+        },
+        {
+          "name": "contributionDay",
+          "type": "int"
+        },
+        {
+          "name": "matchKeyword",
+          "type": "string"
+        },
+        {
+          "name": "savedAmount",
+          "type": "Money"
+        },
+        {
+          "name": "monthlyContribution",
+          "type": "Money"
+        },
+        {
+          "name": "contributions",
+          "type": "List<Contribution>"
+        },
+        {
+          "name": "closed",
+          "type": "boolean"
+        },
+        {
+          "name": "savingsGroupId",
+          "type": "SavingsGroupId"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsbox",
+      "description": "Raiz do Aggregate; caixinha com meta e prazo obrigatórios, cujo aporte mensal é (meta − valor guardado) / meses restantes até o prazo, recalculado a cada mês."
+    },
+    {
+      "id": "ent-goals-fixedbill-fixedbill",
+      "kind": "entity",
+      "label": "FixedBill",
+      "isRoot": true,
+      "identity": "FixedBillId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "FixedBillId"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "dueDay",
+          "type": "int"
+        },
+        {
+          "name": "matchKeyword",
+          "type": "string"
+        },
+        {
+          "name": "monthStatus",
+          "type": "FixedBillStatus"
+        },
+        {
+          "name": "removed",
+          "type": "boolean"
+        }
+      ],
+      "aggregateId": "agg-goals-fixedbill",
+      "description": "Raiz do Aggregate; conta fixa que só existe pelo cadastro do usuário (a sugestão do app não a cria), com a situação no mês."
+    },
+    {
+      "id": "ent-goals-savingsgroup-savingsgroup",
+      "kind": "entity",
+      "label": "SavingsGroup",
+      "isRoot": true,
+      "identity": "SavingsGroupId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "SavingsGroupId"
+        },
+        {
+          "name": "positions",
+          "type": "List<InvestmentPositionId>"
+        },
+        {
+          "name": "shares",
+          "type": "List<BoxShare>"
+        },
+        {
+          "name": "outside",
+          "type": "Money"
+        },
+        {
+          "name": "pending",
+          "type": "List<GroupMovement>"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsgroup",
+      "description": "Raiz do Aggregate; o id é o nome do investimento normalizado (o nome com mais de 100 caracteres vira o começo dele mais uma impressão digital, §46). Guarda as posições do grupo, a parte de cada caixinha, a parte fora e os movimentos sem caixinha."
+    },
+    {
+      "id": "ent-wealth-retirement-wealth-wealth",
+      "kind": "entity",
+      "label": "Wealth",
+      "isRoot": true,
+      "identity": "WealthId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "WealthId"
+        },
+        {
+          "name": "positions",
+          "type": "List<ConsolidatedPosition>"
+        },
+        {
+          "name": "total",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-wealth-retirement-wealth",
+      "description": "Raiz do Aggregate; patrimônio consolidado, cujo total é mantido igual à soma do valor das posições."
+    },
+    {
+      "id": "ent-wealth-retirement-retirementplan-retirementplan",
+      "kind": "entity",
+      "label": "RetirementPlan",
+      "isRoot": true,
+      "identity": "RetirementPlanId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "RetirementPlanId"
+        },
+        {
+          "name": "questionnaire",
+          "type": "Questionnaire"
+        },
+        {
+          "name": "result",
+          "type": "RetirementProjection"
+        }
+      ],
+      "aggregateId": "agg-wealth-retirement-retirementplan",
+      "description": "Raiz do Aggregate; plano de aposentadoria calculado a partir das respostas do questionário, com juros compostos e a taxa de retirada informada."
+    },
+    {
+      "id": "ent-avatar-avatar-avatar",
+      "kind": "entity",
+      "label": "Avatar",
+      "isRoot": true,
+      "identity": "AvatarId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "AvatarId"
+        },
+        {
+          "name": "state",
+          "type": "AvatarState"
+        },
+        {
+          "name": "dailyLimitMet",
+          "type": "boolean"
+        },
+        {
+          "name": "overdueFixedBills",
+          "type": "List<FixedBillId>"
+        },
+        {
+          "name": "missedContributions",
+          "type": "List<SavingsBoxId>"
+        }
+      ],
+      "aggregateId": "agg-avatar-avatar",
+      "description": "Raiz do Aggregate; fica bem quando limite do dia e metas e contas do mês estão cumpridos, em atenção quando um falhou e mal quando os dois falharam."
+    },
+    {
+      "id": "ent-ai-advisor-analysisrequest-analysisrequest",
+      "kind": "entity",
+      "label": "AnalysisRequest",
+      "isRoot": true,
+      "identity": "AnalysisRequestId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "AnalysisRequestId"
+        },
+        {
+          "name": "type",
+          "type": "AnalysisType"
+        },
+        {
+          "name": "requestedAt",
+          "type": "DateTime"
+        },
+        {
+          "name": "aggregatedData",
+          "type": "string"
+        },
+        {
+          "name": "legend",
+          "type": "List<LegendEntry>"
+        },
+        {
+          "name": "response",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ai-advisor-analysisrequest",
+      "description": "Raiz do Aggregate; pedido criado só por clique do usuário, que envia ao Claude apenas dados agregados e anonimizados e guarda a resposta."
+    },
+    {
+      "id": "ent-ai-advisor-conversation-conversation",
+      "kind": "entity",
+      "label": "Conversation",
+      "isRoot": true,
+      "identity": "ConversationId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "ConversationId"
+        },
+        {
+          "name": "startedAt",
+          "type": "DateTime"
+        },
+        {
+          "name": "summary",
+          "type": "string"
+        },
+        {
+          "name": "legend",
+          "type": "List<LegendEntry>"
+        },
+        {
+          "name": "turns",
+          "type": "List<Turn>"
+        }
+      ],
+      "aggregateId": "agg-ai-advisor-conversation",
+      "description": "Raiz do Aggregate; conversa com o Claude, com o resumo fixo do momento em que começou."
+    },
+    {
+      "id": "ent-credentials-credential-credential",
+      "kind": "entity",
+      "label": "Credential",
+      "isRoot": true,
+      "identity": "CredentialId",
+      "attributes": [
+        {
+          "name": "id",
+          "type": "CredentialId"
+        },
+        {
+          "name": "provider",
+          "type": "CredentialProvider"
+        },
+        {
+          "name": "secretReference",
+          "type": "string"
+        },
+        {
+          "name": "configuredAt",
+          "type": "DateTime"
+        }
+      ],
+      "aggregateId": "agg-credentials-credential",
+      "description": "Raiz do Aggregate; registro da credencial configurada pela interface, que guarda só a referência ao segredo, mantido exclusivamente no Keychain ou Credential Manager do sistema operacional."
+    }
+  ],
+  "valueObjects": [
+    {
+      "id": "vo-ingestion-account-money",
+      "kind": "value-object",
+      "label": "Money",
+      "attributes": [
+        {
+          "name": "amount",
+          "type": "decimal"
+        },
+        {
+          "name": "currency",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ingestion-account",
+      "description": "Quantia monetária imutável, definida por valor e moeda. A moeda é um código ISO 4217 de três letras."
+    },
+    {
+      "id": "vo-ingestion-account-accounttype",
+      "kind": "value-object",
+      "label": "AccountType",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ingestion-account",
+      "description": "Tipo da conta: corrente, que entra no saldo do limite diário, ou outra, como poupança e caixinha do banco, que não entra."
+    },
+    {
+      "id": "vo-ingestion-card-money",
+      "kind": "value-object",
+      "label": "Money",
+      "attributes": [
+        {
+          "name": "amount",
+          "type": "decimal"
+        },
+        {
+          "name": "currency",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ingestion-card",
+      "description": "Valor da fatura em aberto, imutável. A moeda é um código ISO 4217 de três letras."
+    },
+    {
+      "id": "vo-ingestion-card-future-installment",
+      "kind": "value-object",
+      "label": "FutureInstallment",
+      "attributes": [
+        {
+          "name": "date",
+          "type": "Date"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "category",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ingestion-card",
+      "description": "Transação pendente do cartão com data depois de hoje, como a próxima parcela de uma compra. Serve só para mostrar os meses seguintes."
+    },
+    {
+      "id": "vo-ingestion-card-billing-cycle",
+      "kind": "value-object",
+      "label": "BillingCycle",
+      "attributes": [
+        {
+          "name": "closingDay",
+          "type": "number"
+        },
+        {
+          "name": "dueDay",
+          "type": "number"
+        }
+      ],
+      "aggregateId": "agg-ingestion-card",
+      "description": "Dias em que a fatura do cartão fecha e vence, informados pelo usuário. São diferentes e vão de 1 a 31; num mês mais curto, vale o último dia. A compra feita no dia do fechamento já é da fatura seguinte. Com ele, a fatura em aberto é separada em aberta, fechada e próximas."
+    },
+    {
+      "id": "vo-ingestion-card-dated-bill",
+      "kind": "value-object",
+      "label": "DatedBill",
+      "attributes": [
+        {
+          "name": "due",
+          "type": "Date"
+        },
+        {
+          "name": "owed",
+          "type": "Money"
+        },
+        {
+          "name": "installments",
+          "type": "Money"
+        },
+        {
+          "name": "isOpen",
+          "type": "boolean"
+        }
+      ],
+      "aggregateId": "agg-ingestion-card",
+      "description": "O que vence de um cartão numa data: a parte devida da fatura em aberto e as parcelas futuras que ainda entram nela. Uma delas é a que recebe as compras de hoje."
+    },
+    {
+      "id": "vo-ingestion-transaction-transactionhash",
+      "kind": "value-object",
+      "label": "TransactionHash",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ingestion-transaction",
+      "description": "Hash de deduplicação da transação, formado por data + valor + descrição; duas transações com o mesmo hash são a mesma."
+    },
+    {
+      "id": "vo-ingestion-transaction-money",
+      "kind": "value-object",
+      "label": "Money",
+      "attributes": [
+        {
+          "name": "amount",
+          "type": "decimal"
+        },
+        {
+          "name": "currency",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ingestion-transaction",
+      "description": "Valor da transação, imutável. A moeda é um código ISO 4217 de três letras."
+    },
+    {
+      "id": "vo-ingestion-transaction-account-movement",
+      "kind": "value-object",
+      "label": "AccountMovement",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "Income | Spending | CardBillPayment | Investment | CashWithdrawal | OwnTransfer"
+        }
+      ],
+      "aggregateId": "agg-ingestion-transaction",
+      "description": "Por que o dinheiro entrou numa conta ou saiu dela. Calculado na leitura, com as regras da transferência interna."
+    },
+    {
+      "id": "vo-ingestion-cashexpense-money",
+      "kind": "value-object",
+      "label": "Money",
+      "attributes": [
+        {
+          "name": "amount",
+          "type": "decimal"
+        },
+        {
+          "name": "currency",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ingestion-cashexpense",
+      "description": "Valor do gasto, imutável. A moeda é um código ISO 4217 de três letras."
+    },
+    {
+      "id": "vo-ingestion-investmentposition-money",
+      "kind": "value-object",
+      "label": "Money",
+      "attributes": [
+        {
+          "name": "amount",
+          "type": "decimal"
+        },
+        {
+          "name": "currency",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ingestion-investmentposition",
+      "description": "Valor da posição, imutável. A moeda é um código ISO 4217 de três letras."
+    },
+    {
+      "id": "vo-ingestion-investmentposition-assetclass",
+      "kind": "value-object",
+      "label": "AssetClass",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ingestion-investmentposition",
+      "description": "Classe da posição como o banco a informa: renda fixa (FixedIncome), ações (Stock), fundos imobiliários (RealEstateFund) ou outros (Other). Ausente quando o banco nunca a informou; nunca é deduzida do nome ou do ticker (§50)."
+    },
+    {
+      "id": "vo-daily-limit-dailylimit-daylimit",
+      "kind": "value-object",
+      "label": "DayLimit",
+      "attributes": [
+        {
+          "name": "date",
+          "type": "Date"
+        },
+        {
+          "name": "limit",
+          "type": "Money"
+        },
+        {
+          "name": "spent",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-dailylimit",
+      "description": "Limite de um dia e o gasto nele; cada gasto reduz o limite do dia no seu valor, e é substituído por inteiro quando muda."
+    },
+    {
+      "id": "vo-daily-limit-dailylimit-expectedincome",
+      "kind": "value-object",
+      "label": "ExpectedIncome",
+      "attributes": [
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "day",
+          "type": "int"
+        },
+        {
+          "name": "matchKeyword",
+          "type": "string"
+        },
+        {
+          "name": "received",
+          "type": "boolean"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-dailylimit",
+      "description": "Receita esperada no mês, como o salário. Entra no cálculo até ser recebida, reconhecida pela palavra-chave no depósito do mês."
+    },
+    {
+      "id": "vo-daily-limit-dailylimit-money",
+      "kind": "value-object",
+      "label": "Money",
+      "attributes": [
+        {
+          "name": "amount",
+          "type": "decimal"
+        },
+        {
+          "name": "currency",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-dailylimit",
+      "description": "Quantia monetária imutável. A moeda é um código ISO 4217 de três letras."
+    },
+    {
+      "id": "vo-daily-limit-dailylimit-dated-bill",
+      "kind": "value-object",
+      "label": "DatedBill",
+      "attributes": [
+        {
+          "name": "due",
+          "type": "Date"
+        },
+        {
+          "name": "owed",
+          "type": "Money"
+        },
+        {
+          "name": "installments",
+          "type": "Money"
+        },
+        {
+          "name": "isOpen",
+          "type": "boolean"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-dailylimit",
+      "description": "O que o limite desconta de um cartão numa data de vencimento."
+    },
+    {
+      "id": "vo-daily-limit-dailylimit-card-budget",
+      "kind": "value-object",
+      "label": "CardBudget",
+      "attributes": [
+        {
+          "name": "income",
+          "type": "Money"
+        },
+        {
+          "name": "fixedBills",
+          "type": "Money"
+        },
+        {
+          "name": "goalContributions",
+          "type": "Money"
+        },
+        {
+          "name": "offCard",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-dailylimit",
+      "description": "Quanto cabe em cada fatura do cartão sem pesar nos meses seguintes: as receitas que se repetem menos as contas fixas, os aportes e o gasto médio fora do cartão. Calculado na leitura."
+    },
+    {
+      "id": "vo-daily-limit-spendingcategory-monthlyspending",
+      "kind": "value-object",
+      "label": "MonthlySpending",
+      "attributes": [
+        {
+          "name": "month",
+          "type": "YearMonth"
+        },
+        {
+          "name": "total",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-spendingcategory",
+      "description": "Total gasto na categoria num mês, base da média móvel."
+    },
+    {
+      "id": "vo-daily-limit-spendingcategory-deviation",
+      "kind": "value-object",
+      "label": "Deviation",
+      "attributes": [
+        {
+          "name": "detectedAt",
+          "type": "Date"
+        },
+        {
+          "name": "spent",
+          "type": "Money"
+        },
+        {
+          "name": "average",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-spendingcategory",
+      "description": "Desvio detectado: gasto da categoria acima de 20% da sua média histórica."
+    },
+    {
+      "id": "vo-daily-limit-spendingcategory-money",
+      "kind": "value-object",
+      "label": "Money",
+      "attributes": [
+        {
+          "name": "amount",
+          "type": "decimal"
+        },
+        {
+          "name": "currency",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-spendingcategory",
+      "description": "Quantia monetária imutável. A moeda é um código ISO 4217 de três letras."
+    },
+    {
+      "id": "vo-daily-limit-billceiling-ceiling-status",
+      "kind": "value-object",
+      "label": "CeilingStatus",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "Within | AheadOfPace | Exceeded"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-billceiling",
+      "description": "Se as compras estão no ritmo do teto, acima do ritmo ou acima do próprio teto."
+    },
+    {
+      "id": "vo-goals-savingsbox-contribution",
+      "kind": "value-object",
+      "label": "Contribution",
+      "attributes": [
+        {
+          "name": "month",
+          "type": "YearMonth"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "transactionId",
+          "type": "TransactionId"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsbox",
+      "description": "Aporte registrado ao reconhecer a transferência correspondente nas transações do Open Finance."
+    },
+    {
+      "id": "vo-goals-savingsbox-savingsboxmovement",
+      "kind": "value-object",
+      "label": "SavingsBoxMovement",
+      "attributes": [
+        {
+          "name": "kind",
+          "type": "string"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "date",
+          "type": "Date"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsbox",
+      "description": "Movimento que muda o valor guardado sem ser aporte: rendimento, resgate ou movimento atribuído pelo grupo do banco."
+    },
+    {
+      "id": "vo-goals-savingsbox-money",
+      "kind": "value-object",
+      "label": "Money",
+      "attributes": [
+        {
+          "name": "amount",
+          "type": "decimal"
+        },
+        {
+          "name": "currency",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsbox",
+      "description": "Quantia monetária imutável. A moeda é um código ISO 4217 de três letras."
+    },
+    {
+      "id": "vo-goals-fixedbill-fixedbillstatus",
+      "kind": "value-object",
+      "label": "FixedBillStatus",
+      "attributes": [
+        {
+          "name": "month",
+          "type": "YearMonth"
+        },
+        {
+          "name": "value",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-goals-fixedbill",
+      "description": "Situação da conta no mês: a pagar ou paga, passando a paga ao reconhecer a transação do pagamento vinda do Open Finance."
+    },
+    {
+      "id": "vo-goals-fixedbill-money",
+      "kind": "value-object",
+      "label": "Money",
+      "attributes": [
+        {
+          "name": "amount",
+          "type": "decimal"
+        },
+        {
+          "name": "currency",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-goals-fixedbill",
+      "description": "Quantia monetária imutável. A moeda é um código ISO 4217 de três letras."
+    },
+    {
+      "id": "vo-goals-savingsgroup-boxshare",
+      "kind": "value-object",
+      "label": "BoxShare",
+      "attributes": [
+        {
+          "name": "savingsBoxId",
+          "type": "SavingsBoxId"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsgroup",
+      "description": "Quanto do total do grupo é de uma caixinha, referenciada por identidade."
+    },
+    {
+      "id": "vo-goals-savingsgroup-groupmovement",
+      "kind": "value-object",
+      "label": "GroupMovement",
+      "attributes": [
+        {
+          "name": "number",
+          "type": "int"
+        },
+        {
+          "name": "kind",
+          "type": "string"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "date",
+          "type": "Date"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsgroup",
+      "description": "Aplicação ou resgate percebido nas posições, com número crescente no grupo, à espera de ser atribuído."
+    },
+    {
+      "id": "vo-wealth-retirement-wealth-consolidatedposition",
+      "kind": "value-object",
+      "label": "ConsolidatedPosition",
+      "attributes": [
+        {
+          "name": "investmentPositionId",
+          "type": "InvestmentPositionId"
+        },
+        {
+          "name": "assetName",
+          "type": "string"
+        },
+        {
+          "name": "ticker",
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "type": "Money"
+        },
+        {
+          "name": "assetClass",
+          "type": "AssetClass"
+        }
+      ],
+      "aggregateId": "agg-wealth-retirement-wealth",
+      "description": "Posição de investimento ou de ação consolidada, referenciando por identidade a posição vinda de Ingestion."
+    },
+    {
+      "id": "vo-wealth-retirement-wealth-money",
+      "kind": "value-object",
+      "label": "Money",
+      "attributes": [
+        {
+          "name": "amount",
+          "type": "decimal"
+        },
+        {
+          "name": "currency",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-wealth-retirement-wealth",
+      "description": "Quantia monetária imutável. A moeda é um código ISO 4217 de três letras."
+    },
+    {
+      "id": "vo-wealth-retirement-wealth-assetclass",
+      "kind": "value-object",
+      "label": "AssetClass",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-wealth-retirement-wealth",
+      "description": "Classe da posição consolidada: renda fixa (FixedIncome), ações (Stock), fundos imobiliários (RealEstateFund) ou outros (Other). Ausente enquanto o banco não a informou (§50)."
+    },
+    {
+      "id": "vo-wealth-retirement-retirementplan-questionnaire",
+      "kind": "value-object",
+      "label": "Questionnaire",
+      "attributes": [
+        {
+          "name": "answers",
+          "type": "List<QuestionnaireAnswer>"
+        },
+        {
+          "name": "withdrawalRate",
+          "type": "decimal"
+        }
+      ],
+      "aggregateId": "agg-wealth-retirement-retirementplan",
+      "description": "Respostas do questionário, incluindo a taxa de retirada informada pelo usuário, um percentual entre 0 e 100."
+    },
+    {
+      "id": "vo-wealth-retirement-retirementplan-questionnaireanswer",
+      "kind": "value-object",
+      "label": "QuestionnaireAnswer",
+      "attributes": [
+        {
+          "name": "question",
+          "type": "string"
+        },
+        {
+          "name": "answer",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-wealth-retirement-retirementplan",
+      "description": "Uma resposta do questionário, definida pela pergunta e pela resposta."
+    },
+    {
+      "id": "vo-wealth-retirement-retirementplan-retirementprojection",
+      "kind": "value-object",
+      "label": "RetirementProjection",
+      "attributes": [
+        {
+          "name": "targetAmount",
+          "type": "decimal"
+        },
+        {
+          "name": "monthlyWithdrawal",
+          "type": "decimal"
+        },
+        {
+          "name": "calculatedAt",
+          "type": "DateTime"
+        }
+      ],
+      "aggregateId": "agg-wealth-retirement-retirementplan",
+      "description": "Resultado do cálculo de juros compostos e taxa de retirada, substituído por inteiro quando o questionário muda."
+    },
+    {
+      "id": "vo-avatar-avatar-avatarstate",
+      "kind": "value-object",
+      "label": "AvatarState",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "string"
+        },
+        {
+          "name": "color",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-avatar-avatar",
+      "description": "Estado do avatar e sua cor; vale bem, atenção ou mal."
+    },
+    {
+      "id": "vo-ai-advisor-analysisrequest-analysistype",
+      "kind": "value-object",
+      "label": "AnalysisType",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ai-advisor-analysisrequest",
+      "description": "Tipo do pedido: analisar planos de longo prazo, sugerir orçamento de caixinhas ou pesquisar informações sobre ações."
+    },
+    {
+      "id": "vo-ai-advisor-analysisrequest-legendentry",
+      "kind": "value-object",
+      "label": "LegendEntry",
+      "attributes": [
+        {
+          "name": "label",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ai-advisor-analysisrequest",
+      "description": "Liga um rótulo do texto do pedido, como \"Caixinha 1\", ao nome real. Fica só no computador e nunca entra no texto."
+    },
+    {
+      "id": "vo-ai-advisor-conversation-turn",
+      "kind": "value-object",
+      "label": "Turn",
+      "attributes": [
+        {
+          "name": "question",
+          "type": "string"
+        },
+        {
+          "name": "answer",
+          "type": "string"
+        },
+        {
+          "name": "answeredAt",
+          "type": "DateTime"
+        }
+      ],
+      "aggregateId": "agg-ai-advisor-conversation",
+      "description": "Uma pergunta do usuário e a resposta do Claude, com rótulos no lugar dos nomes."
+    },
+    {
+      "id": "vo-credentials-credential-credentialprovider",
+      "kind": "value-object",
+      "label": "CredentialProvider",
+      "attributes": [
+        {
+          "name": "value",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-credentials-credential",
+      "description": "Provedor da credencial: Open Finance."
+    }
+  ],
+  "domainEvents": [
+    {
+      "id": "evt-credentials-credential-configured",
+      "kind": "domain-event",
+      "label": "CredentialConfigured",
+      "command": "ConfigureCredential",
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "credentialId",
+          "type": "CredentialId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "provider",
+          "type": "CredentialProvider"
+        }
+      ],
+      "aggregateId": "agg-credentials-credential",
+      "description": "O usuário configurou pela interface a credencial do Open Finance, guardada só no Keychain ou Credential Manager. Ingestion obtém o segredo chamando a operação GetSecret do serviço de Credentials quando precisa, sem consumer."
+    },
+    {
+      "id": "evt-ingestion-account-fetched",
+      "kind": "domain-event",
+      "label": "AccountBalanceUpdated",
+      "command": "SyncOpenFinance",
+      "consumers": [
+        "agg-daily-limit-dailylimit"
+      ],
+      "attributes": [
+        {
+          "name": "accountId",
+          "type": "AccountId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "balance",
+          "type": "Money"
+        },
+        {
+          "name": "type",
+          "type": "AccountType"
+        }
+      ],
+      "aggregateId": "agg-ingestion-account",
+      "description": "A sincronização com o Open Finance trouxe a conta e atualizou o saldo. DailyLimit reage atualizando o saldo-base do mês, só das contas correntes, e recalculando o limite (DailyLimitCalculated)."
+    },
+    {
+      "id": "evt-ingestion-card-fetched",
+      "kind": "domain-event",
+      "label": "CardFetched",
+      "command": "SyncOpenFinance",
+      "consumers": [
+        "agg-daily-limit-dailylimit"
+      ],
+      "attributes": [
+        {
+          "name": "cardId",
+          "type": "CardId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "openBill",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-ingestion-card",
+      "description": "A sincronização com o Open Finance trouxe o cartão e a sua fatura em aberto. DailyLimit reage descontando a fatura do saldo-base e recalculando o limite. As transações feitas no cartão o referenciam por identidade em TransactionImported."
+    },
+    {
+      "id": "evt-ingestion-card-bills-updated",
+      "kind": "domain-event",
+      "label": "CardBillsUpdated",
+      "command": "SyncOpenFinance",
+      "consumers": [
+        "agg-daily-limit-dailylimit"
+      ],
+      "attributes": [
+        {
+          "name": "cardId",
+          "type": "CardId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "bills",
+          "type": "DatedBill[]"
+        }
+      ],
+      "aggregateId": "agg-ingestion-card",
+      "description": "As faturas de um cartão com BillingCycle mudaram, depois de uma sincronização ou de o usuário informar as datas. Leva quanto vence em cada data. DailyLimit reage separando o que vence neste mês do que vence depois e recalculando o limite."
+    },
+    {
+      "id": "evt-ingestion-transaction-imported",
+      "kind": "domain-event",
+      "label": "TransactionImported",
+      "command": "SyncOpenFinance",
+      "consumers": [
+        "agg-daily-limit-dailylimit",
+        "agg-daily-limit-spendingcategory",
+        "agg-goals-fixedbill",
+        "agg-goals-savingsbox"
+      ],
+      "attributes": [
+        {
+          "name": "transactionId",
+          "type": "TransactionId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "date",
+          "type": "Date"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "category",
+          "type": "string"
+        },
+        {
+          "name": "isInternalTransfer",
+          "type": "boolean"
+        },
+        {
+          "name": "isCashWithdrawal",
+          "type": "boolean"
+        },
+        {
+          "name": "counterpartyName",
+          "type": "string"
+        },
+        {
+          "name": "cardId",
+          "type": "CardId"
+        },
+        {
+          "name": "wasFutureInstallment",
+          "type": "boolean"
+        }
+      ],
+      "aggregateId": "agg-ingestion-transaction",
+      "description": "A busca no Open Finance trouxe uma transação cujo hash (data + valor + descrição) ainda não existia; a transferência interna fica marcada e não conta como despesa, e o saque em dinheiro vai para a carteira. DailyLimit reduz o limite do dia, SpendingCategory atualiza o histórico, FixedBill reconhece o pagamento de uma conta fixa e SavingsBox reconhece a transferência de aporte; Goals também percebe padrões para sugerir contas fixas ao usuário. Quando a fonte informa, o evento leva o nome de quem pagou (numa entrada) ou de quem recebeu (numa saída). Numa compra no cartão, leva o cartão e diz se ela já estava nas parcelas futuras publicadas, que o limite já reservava."
+    },
+    {
+      "id": "evt-ingestion-transaction-reclassified",
+      "kind": "domain-event",
+      "label": "TransactionReclassified",
+      "command": "CorrectInternalTransfer",
+      "consumers": [
+        "agg-daily-limit-dailylimit",
+        "agg-daily-limit-spendingcategory"
+      ],
+      "attributes": [
+        {
+          "name": "transactionId",
+          "type": "TransactionId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "date",
+          "type": "Date"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "category",
+          "type": "string"
+        },
+        {
+          "name": "isInternalTransfer",
+          "type": "boolean"
+        },
+        {
+          "name": "isCashWithdrawal",
+          "type": "boolean"
+        }
+      ],
+      "aggregateId": "agg-ingestion-transaction",
+      "description": "A marca de transferência interna de uma transação foi corrigida, hoje quando a sincronização encontra o par dela. O evento leva data, valor e categoria, para os consumidores não guardarem cópias. DailyLimit e SpendingCategory passam a contá-la ou deixam de contá-la como gasto."
+    },
+    {
+      "id": "evt-ingestion-transaction-counterparty-identified",
+      "kind": "domain-event",
+      "label": "CounterpartyIdentified",
+      "command": "SyncOpenFinance",
+      "consumers": [
+        "agg-daily-limit-dailylimit"
+      ],
+      "attributes": [
+        {
+          "name": "transactionId",
+          "type": "TransactionId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "date",
+          "type": "Date"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "name": "category",
+          "type": "string"
+        },
+        {
+          "name": "counterpartyName",
+          "type": "string"
+        },
+        {
+          "name": "isInternalTransfer",
+          "type": "boolean"
+        },
+        {
+          "name": "isCashWithdrawal",
+          "type": "boolean"
+        }
+      ],
+      "aggregateId": "agg-ingestion-transaction",
+      "description": "A sincronização passou a trazer o nome da contraparte de uma transação já importada que ainda não o tinha. O evento leva a versão mais nova da transação. DailyLimit tenta reconhecer com ele uma receita esperada pendente, sem lançar gasto."
+    },
+    {
+      "id": "evt-ingestion-transaction-category-changed",
+      "kind": "domain-event",
+      "label": "CategoryChanged",
+      "command": "ChangeCategory",
+      "consumers": [
+        "agg-daily-limit-spendingcategory"
+      ],
+      "attributes": [
+        {
+          "name": "expenseId",
+          "type": "ExpenseId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "date",
+          "type": "Date"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "previousCategory",
+          "type": "string"
+        },
+        {
+          "name": "category",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ingestion-transaction",
+      "description": "O usuário trocou a categoria de um gasto da conta ou do cartão por outra que já existe. O evento leva a data, o valor gasto e as duas categorias. SpendingCategory tira o gasto da categoria antiga e o põe na nova; DailyLimit não reage, porque o valor gasto é o mesmo."
+    },
+    {
+      "id": "evt-ingestion-cashexpense-recorded",
+      "kind": "domain-event",
+      "label": "CashExpenseRecorded",
+      "command": "RecordCashExpense",
+      "consumers": [
+        "agg-daily-limit-dailylimit",
+        "agg-daily-limit-spendingcategory"
+      ],
+      "attributes": [
+        {
+          "name": "cashExpenseId",
+          "type": "CashExpenseId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "date",
+          "type": "Date"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "category",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ingestion-cashexpense",
+      "description": "O usuário registrou à mão um gasto em dinheiro físico, sem deduplicação. DailyLimit reduz o limite do dia e SpendingCategory atualiza o histórico da categoria."
+    },
+    {
+      "id": "evt-ingestion-cashexpense-category-changed",
+      "kind": "domain-event",
+      "label": "CategoryChanged",
+      "command": "ChangeCategory",
+      "consumers": [
+        "agg-daily-limit-spendingcategory"
+      ],
+      "attributes": [
+        {
+          "name": "expenseId",
+          "type": "ExpenseId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "date",
+          "type": "Date"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "previousCategory",
+          "type": "string"
+        },
+        {
+          "name": "category",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ingestion-cashexpense",
+      "description": "O usuário trocou a categoria de um gasto em dinheiro por outra que já existe. O evento leva a data, o valor gasto e as duas categorias. SpendingCategory tira o gasto da categoria antiga e o põe na nova; DailyLimit não reage, porque o valor gasto é o mesmo."
+    },
+    {
+      "id": "evt-ingestion-investmentposition-updated",
+      "kind": "domain-event",
+      "label": "InvestmentPositionUpdated",
+      "command": "SyncOpenFinance",
+      "consumers": [
+        "agg-wealth-retirement-wealth",
+        "agg-goals-savingsgroup"
+      ],
+      "attributes": [
+        {
+          "name": "investmentPositionId",
+          "type": "InvestmentPositionId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "assetName",
+          "type": "string"
+        },
+        {
+          "name": "ticker",
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "type": "Money"
+        },
+        {
+          "name": "applied",
+          "type": "Money"
+        },
+        {
+          "name": "assetClass",
+          "type": "AssetClass"
+        }
+      ],
+      "aggregateId": "agg-ingestion-investmentposition",
+      "description": "A sincronização com o Open Finance trouxe uma posição de investimento ou de ação, com o valor aplicado e a classe (AssetClass) quando o banco os informa; sai também quando só um deles muda. Wealth reage consolidando a posição no patrimônio (WealthConsolidated), e o SavingsGroup com o mesmo nome reage dividindo a mudança entre as caixinhas."
+    },
+    {
+      "id": "evt-daily-limit-dailylimit-calculated",
+      "kind": "domain-event",
+      "label": "DailyLimitCalculated",
+      "command": null,
+      "consumers": [
+        "agg-avatar-avatar"
+      ],
+      "attributes": [
+        {
+          "name": "dailyLimitId",
+          "type": "DailyLimitId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "days",
+          "type": "List<DayLimit>"
+        },
+        {
+          "name": "remainingDays",
+          "type": "int"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-dailylimit",
+      "description": "O limite de cada dia restante foi calculado como (Saldo + Receitas a receber − Contas Fixas a pagar − Aportes a fazer) / Dias Restantes, de forma automática, na virada do dia (causado pelo tempo) e sempre que mudam os valores-base. Avatar reage marcando se o limite de hoje está cumprido. O próprio DailyLimit segue com ExpenseDeducted a cada gasto."
+    },
+    {
+      "id": "evt-daily-limit-dailylimit-expense-deducted",
+      "kind": "domain-event",
+      "label": "ExpenseDeducted",
+      "command": null,
+      "consumers": [
+        "agg-avatar-avatar"
+      ],
+      "attributes": [
+        {
+          "name": "dailyLimitId",
+          "type": "DailyLimitId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "date",
+          "type": "Date"
+        },
+        {
+          "name": "limit",
+          "type": "Money"
+        },
+        {
+          "name": "spent",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-dailylimit",
+      "description": "Em reação a TransactionImported, TransactionReclassified ou CashExpenseRecorded, o gasto reduziu o limite do dia no seu valor. Avatar reage atualizando o cumprimento do limite do dia e o seu estado; se o gasto passou do limite, o próprio DailyLimit segue com ExcessDiluted."
+    },
+    {
+      "id": "evt-daily-limit-dailylimit-excess-diluted",
+      "kind": "domain-event",
+      "label": "ExcessDiluted",
+      "command": null,
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "dailyLimitId",
+          "type": "DailyLimitId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "days",
+          "type": "List<DayLimit>"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-dailylimit",
+      "description": "Depois de ExpenseDeducted com gasto acima do limite, o excesso foi diluído nos dias restantes, reduzindo o limite de cada um. O Avatar não precisa dele: o ExpenseDeducted do mesmo gasto já traz o dia."
+    },
+    {
+      "id": "evt-daily-limit-spendingcategory-deviation-detected",
+      "kind": "domain-event",
+      "label": "SpendingDeviationDetected",
+      "command": null,
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "spendingCategoryId",
+          "type": "SpendingCategoryId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "spent",
+          "type": "Money"
+        },
+        {
+          "name": "average",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-spendingcategory",
+      "description": "Ao atualizar o histórico com um gasto, a categoria passou 20% da média móvel dos 3 meses anteriores e o desvio foi detectado. O processo termina aqui, com o desvio registrado para o usuário ver."
+    },
+    {
+      "id": "evt-daily-limit-billceiling-set",
+      "kind": "domain-event",
+      "label": "BillCeilingSet",
+      "command": "SetBillCeiling",
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "cardId",
+          "type": "CardId"
+        },
+        {
+          "name": "closing",
+          "type": "Date"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-billceiling",
+      "description": "O teto de uma fatura foi aberto pelo app ou mudado pelo usuário. O processo termina aqui."
+    },
+    {
+      "id": "evt-daily-limit-billceiling-exceeded",
+      "kind": "domain-event",
+      "label": "BillCeilingExceeded",
+      "command": null,
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "cardId",
+          "type": "CardId"
+        },
+        {
+          "name": "closing",
+          "type": "Date"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "committed",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-daily-limit-billceiling",
+      "description": "As compras da fatura passaram do teto. O processo termina aqui, com o aviso na tela."
+    },
+    {
+      "id": "evt-goals-savingsbox-created",
+      "kind": "domain-event",
+      "label": "SavingsBoxCreated",
+      "command": "CreateSavingsBox",
+      "consumers": [
+        "agg-daily-limit-dailylimit"
+      ],
+      "attributes": [
+        {
+          "name": "savingsBoxId",
+          "type": "SavingsBoxId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "goal",
+          "type": "Money"
+        },
+        {
+          "name": "deadline",
+          "type": "Date"
+        },
+        {
+          "name": "monthlyContribution",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsbox",
+      "description": "O usuário criou uma caixinha com meta e prazo, e o aporte mensal foi determinado. DailyLimit reage descontando o aporte a fazer no mês e recalculando o limite."
+    },
+    {
+      "id": "evt-goals-savingsbox-contribution-recorded",
+      "kind": "domain-event",
+      "label": "ContributionRecorded",
+      "command": null,
+      "consumers": [
+        "agg-daily-limit-dailylimit",
+        "agg-avatar-avatar"
+      ],
+      "attributes": [
+        {
+          "name": "savingsBoxId",
+          "type": "SavingsBoxId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "transactionId",
+          "type": "TransactionId"
+        },
+        {
+          "name": "month",
+          "type": "YearMonth"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsbox",
+      "description": "Em reação a TransactionImported, a caixinha reconheceu a transferência de aporte do mês. DailyLimit deixa de descontar esse aporte a fazer e Avatar atualiza o cumprimento das metas do mês."
+    },
+    {
+      "id": "evt-goals-savingsbox-monthly-contribution-recalculated",
+      "kind": "domain-event",
+      "label": "MonthlyContributionRecalculated",
+      "command": null,
+      "consumers": [
+        "agg-daily-limit-dailylimit"
+      ],
+      "attributes": [
+        {
+          "name": "savingsBoxId",
+          "type": "SavingsBoxId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "monthlyContribution",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsbox",
+      "description": "Na virada do mês, o aporte mensal foi recalculado como (meta − valor guardado) / meses restantes até o prazo (quem causa é o tempo), ou passou a zero porque a caixinha concluiu no meio do mês (§59). DailyLimit reage descontando o novo aporte a fazer e recalculando o limite (DailyLimitCalculated)."
+    },
+    {
+      "id": "evt-goals-savingsbox-updated",
+      "kind": "domain-event",
+      "label": "SavingsBoxUpdated",
+      "command": "UpdateSavingsBox",
+      "consumers": [
+        "agg-daily-limit-dailylimit"
+      ],
+      "attributes": [
+        {
+          "name": "savingsBoxId",
+          "type": "SavingsBoxId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "monthlyContribution",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsbox",
+      "description": "O usuário editou a caixinha, e o aporte do mês foi recalculado sobre o valor guardado no começo do mês. DailyLimit reage descontando o novo aporte a fazer."
+    },
+    {
+      "id": "evt-goals-savingsbox-closed",
+      "kind": "domain-event",
+      "label": "SavingsBoxClosed",
+      "command": "CloseSavingsBox",
+      "consumers": [
+        "agg-daily-limit-dailylimit",
+        "agg-avatar-avatar",
+        "agg-goals-savingsgroup"
+      ],
+      "attributes": [
+        {
+          "name": "savingsBoxId",
+          "type": "SavingsBoxId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsbox",
+      "description": "O usuário encerrou a caixinha; ela não é apagada e não reage mais a transações. DailyLimit deixa de descontar o aporte, Avatar tira a pendência dela, e o SavingsGroup que ela seguia passa a parte dela para fora das caixinhas."
+    },
+    {
+      "id": "evt-goals-savingsbox-balance-updated",
+      "kind": "domain-event",
+      "label": "SavingsBoxBalanceUpdated",
+      "command": "RecordSavingsBoxYield",
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "savingsBoxId",
+          "type": "SavingsBoxId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "movement",
+          "type": "SavingsBoxMovement"
+        },
+        {
+          "name": "savedAmount",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsbox",
+      "description": "O valor guardado mudou por rendimento, resgate ou movimento do grupo do banco. Não muda o aporte do mês nem o limite; o processo termina aqui."
+    },
+    {
+      "id": "evt-goals-savingsbox-contribution-missed",
+      "kind": "domain-event",
+      "label": "ContributionMissed",
+      "command": null,
+      "consumers": [
+        "agg-avatar-avatar"
+      ],
+      "attributes": [
+        {
+          "name": "savingsBoxId",
+          "type": "SavingsBoxId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "month",
+          "type": "YearMonth"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsbox",
+      "description": "Passou o dia do aporte do mês sem que o aporte fosse reconhecido; quem causa é o tempo. Avatar reage marcando a meta do mês como não cumprida."
+    },
+    {
+      "id": "evt-goals-fixedbill-registered",
+      "kind": "domain-event",
+      "label": "FixedBillRegistered",
+      "command": "RegisterFixedBill",
+      "consumers": [
+        "agg-daily-limit-dailylimit"
+      ],
+      "attributes": [
+        {
+          "name": "fixedBillId",
+          "type": "FixedBillId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "dueDay",
+          "type": "int"
+        }
+      ],
+      "aggregateId": "agg-goals-fixedbill",
+      "description": "O usuário cadastrou uma conta fixa, por conta própria ou a partir de uma sugestão do app baseada em padrões das transações. DailyLimit reage descontando a conta a pagar no mês e recalculando o limite (DailyLimitCalculated). A própria FixedBill segue procurando o pagamento do mês já importado, e pode levantar FixedBillPaid."
+    },
+    {
+      "id": "evt-goals-fixedbill-paid",
+      "kind": "domain-event",
+      "label": "FixedBillPaid",
+      "command": null,
+      "consumers": [
+        "agg-daily-limit-dailylimit",
+        "agg-avatar-avatar"
+      ],
+      "attributes": [
+        {
+          "name": "fixedBillId",
+          "type": "FixedBillId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "monthStatus",
+          "type": "FixedBillStatus"
+        },
+        {
+          "name": "transactionId",
+          "type": "TransactionId"
+        }
+      ],
+      "aggregateId": "agg-goals-fixedbill",
+      "description": "Em reação a TransactionImported, a conta fixa ficou paga no mês ao reconhecer a transação do pagamento. DailyLimit deixa de descontá-la como a pagar e recalcula o limite (DailyLimitCalculated), e Avatar atualiza o cumprimento das contas do mês."
+    },
+    {
+      "id": "evt-goals-fixedbill-updated",
+      "kind": "domain-event",
+      "label": "FixedBillUpdated",
+      "command": "UpdateFixedBill",
+      "consumers": [
+        "agg-daily-limit-dailylimit"
+      ],
+      "attributes": [
+        {
+          "name": "fixedBillId",
+          "type": "FixedBillId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "dueDay",
+          "type": "int"
+        }
+      ],
+      "aggregateId": "agg-goals-fixedbill",
+      "description": "O usuário editou a conta fixa. DailyLimit reage descontando o novo valor a pagar; a própria FixedBill procura de novo o pagamento do mês já importado."
+    },
+    {
+      "id": "evt-goals-fixedbill-removed",
+      "kind": "domain-event",
+      "label": "FixedBillRemoved",
+      "command": "RemoveFixedBill",
+      "consumers": [
+        "agg-daily-limit-dailylimit",
+        "agg-avatar-avatar"
+      ],
+      "attributes": [
+        {
+          "name": "fixedBillId",
+          "type": "FixedBillId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        }
+      ],
+      "aggregateId": "agg-goals-fixedbill",
+      "description": "O usuário removeu a conta fixa; ela não é apagada e não reage mais. DailyLimit deixa de descontá-la e Avatar tira a pendência dela."
+    },
+    {
+      "id": "evt-goals-fixedbill-overdue",
+      "kind": "domain-event",
+      "label": "FixedBillOverdue",
+      "command": null,
+      "consumers": [
+        "agg-avatar-avatar"
+      ],
+      "attributes": [
+        {
+          "name": "fixedBillId",
+          "type": "FixedBillId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "month",
+          "type": "YearMonth"
+        }
+      ],
+      "aggregateId": "agg-goals-fixedbill",
+      "description": "Passou o dia do vencimento sem que o pagamento do mês fosse reconhecido; quem causa é o tempo. Avatar reage marcando as contas do mês como não cumpridas."
+    },
+    {
+      "id": "evt-goals-savingsgroup-created",
+      "kind": "domain-event",
+      "label": "SavingsGroupCreated",
+      "command": "CreateSavingsGroup",
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "savingsGroupId",
+          "type": "SavingsGroupId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsgroup",
+      "description": "O usuário configurou as caixinhas do banco, informando quanto cada uma tem; o que sobra do total fica fora das caixinhas."
+    },
+    {
+      "id": "evt-goals-savingsgroup-movement-detected",
+      "kind": "domain-event",
+      "label": "GroupMovementDetected",
+      "command": null,
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "savingsGroupId",
+          "type": "SavingsGroupId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "movement",
+          "type": "GroupMovement"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsgroup",
+      "description": "Em reação a InvestmentPositionUpdated, o grupo percebeu uma aplicação ou um resgate e o guardou sem caixinha, para o usuário atribuir."
+    },
+    {
+      "id": "evt-goals-savingsgroup-movement-assigned",
+      "kind": "domain-event",
+      "label": "GroupMovementAssigned",
+      "command": "AssignGroupMovement",
+      "consumers": [
+        "agg-goals-savingsbox"
+      ],
+      "attributes": [
+        {
+          "name": "savingsGroupId",
+          "type": "SavingsGroupId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "movement",
+          "type": "GroupMovement"
+        },
+        {
+          "name": "holder",
+          "type": "string"
+        },
+        {
+          "name": "assigned",
+          "type": "BoxShare"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsgroup",
+      "description": "O usuário atribuiu um movimento a uma caixinha ou ao fora. A caixinha reage contando o movimento e ficando com a parte nova; se recusar, o movimento volta a ficar sem caixinha."
+    },
+    {
+      "id": "evt-goals-savingsgroup-movement-split",
+      "kind": "domain-event",
+      "label": "GroupMovementSplit",
+      "command": "SplitGroupMovement",
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "savingsGroupId",
+          "type": "SavingsGroupId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "number",
+          "type": "int"
+        },
+        {
+          "name": "parts",
+          "type": "List<GroupMovement>"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsgroup",
+      "description": "O usuário dividiu um movimento sem caixinha em partes, cada uma para ser atribuída à sua parte."
+    },
+    {
+      "id": "evt-goals-savingsgroup-movement-returned",
+      "kind": "domain-event",
+      "label": "GroupMovementReturned",
+      "command": null,
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "savingsGroupId",
+          "type": "SavingsGroupId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "number",
+          "type": "int"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsgroup",
+      "description": "Em reação a uma caixinha que recusou o movimento atribuído, ele voltou a ficar sem caixinha; o que o grupo segurou volta."
+    },
+    {
+      "id": "evt-goals-savingsgroup-shared",
+      "kind": "domain-event",
+      "label": "SavingsGroupShared",
+      "command": null,
+      "consumers": [
+        "agg-goals-savingsbox"
+      ],
+      "attributes": [
+        {
+          "name": "savingsGroupId",
+          "type": "SavingsGroupId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "version",
+          "type": "int"
+        },
+        {
+          "name": "shares",
+          "type": "List<BoxShare>"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsgroup",
+      "description": "As partes das caixinhas mudaram, por rendimento, criação ou atribuição. Cada caixinha do grupo reage ficando com o valor da sua parte, sem contar como aporte."
+    },
+    {
+      "id": "evt-goals-savingsgroup-share-moved",
+      "kind": "domain-event",
+      "label": "GroupShareMoved",
+      "command": "MoveGroupShare",
+      "consumers": [
+        "agg-goals-savingsbox"
+      ],
+      "attributes": [
+        {
+          "name": "savingsGroupId",
+          "type": "SavingsGroupId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "from",
+          "type": "string"
+        },
+        {
+          "name": "to",
+          "type": "string"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "assigned",
+          "type": "BoxShare"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsgroup",
+      "description": "O usuário moveu um valor entre o fora e uma caixinha. A caixinha reage ficando com a parte nova como numa edição, sem aporte nem rendimento; se recusar, a parte dela volta ao fora."
+    },
+    {
+      "id": "evt-goals-savingsgroup-removed",
+      "kind": "domain-event",
+      "label": "SavingsGroupRemoved",
+      "command": "RemoveSavingsGroup",
+      "consumers": [
+        "agg-goals-savingsbox"
+      ],
+      "attributes": [
+        {
+          "name": "savingsGroupId",
+          "type": "SavingsGroupId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "savingsBoxIds",
+          "type": "List<SavingsBoxId>"
+        }
+      ],
+      "aggregateId": "agg-goals-savingsgroup",
+      "description": "O usuário desligou o grupo do banco. Cada caixinha do evento que ainda segue o grupo reage voltando a ser manual, com o valor guardado de hoje."
+    },
+    {
+      "id": "evt-wealth-retirement-wealth-consolidated",
+      "kind": "domain-event",
+      "label": "WealthConsolidated",
+      "command": null,
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "wealthId",
+          "type": "WealthId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "total",
+          "type": "Money"
+        }
+      ],
+      "aggregateId": "agg-wealth-retirement-wealth",
+      "description": "Em reação a InvestmentPositionUpdated, o patrimônio foi consolidado com o total igual à soma das posições. On-Demand AI o lê quando o usuário pede uma análise, sem reagir ao evento."
+    },
+    {
+      "id": "evt-wealth-retirement-retirementplan-generated",
+      "kind": "domain-event",
+      "label": "RetirementPlanGenerated",
+      "command": "AnswerQuestionnaire",
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "retirementPlanId",
+          "type": "RetirementPlanId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "result",
+          "type": "RetirementProjection"
+        }
+      ],
+      "aggregateId": "agg-wealth-retirement-retirementplan",
+      "description": "O usuário respondeu o questionário, com a taxa de retirada, e o plano de aposentadoria foi gerado por juros compostos e taxa de retirada. On-Demand AI o lê quando o usuário pede uma análise, sem reagir ao evento."
+    },
+    {
+      "id": "evt-ai-advisor-analysisrequest-requested",
+      "kind": "domain-event",
+      "label": "AnalysisRequested",
+      "command": "RequestAnalysis",
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "analysisRequestId",
+          "type": "AnalysisRequestId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "type",
+          "type": "AnalysisType"
+        }
+      ],
+      "aggregateId": "agg-ai-advisor-analysisrequest",
+      "description": "O usuário clicou para pedir uma análise de planos de longo prazo, sugestão de orçamento de caixinhas ou pesquisa sobre ações. O app montou o texto só com dados agregados e anonimizados, para o usuário conferir e levar ao Claude; o próprio AnalysisRequest segue com AnalysisAnswered quando o usuário cola a resposta."
+    },
+    {
+      "id": "evt-ai-advisor-analysisrequest-answered",
+      "kind": "domain-event",
+      "label": "AnalysisAnswered",
+      "command": "RecordAnalysisAnswer",
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "analysisRequestId",
+          "type": "AnalysisRequestId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "response",
+          "type": "string"
+        }
+      ],
+      "aggregateId": "agg-ai-advisor-analysisrequest",
+      "description": "Depois de AnalysisRequested, o usuário colou a resposta do Claude e ela foi guardada; ela volta ao usuário sem alterar as caixinhas."
+    },
+    {
+      "id": "evt-ai-advisor-conversation-questionanswered",
+      "kind": "domain-event",
+      "label": "QuestionAnswered",
+      "command": "AskQuestion",
+      "consumers": [],
+      "attributes": [
+        {
+          "name": "conversationId",
+          "type": "ConversationId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        }
+      ],
+      "aggregateId": "agg-ai-advisor-conversation",
+      "description": "O usuário enviou uma pergunta, o Claude respondeu e as duas foram guardadas. O evento não leva o texto."
+    }
+  ],
+  "glossary": [
+    {
+      "id": "gt-transaction",
+      "term": "Transaction",
+      "definition": "Movimentação bruta trazida do Open Finance de uma conta ou cartão, ainda sujeita a deduplicação e à marcação de transferência interna.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-transaction-hash",
+      "term": "Transaction Hash",
+      "definition": "Identificador formado por data, valor e descrição de uma transação, usado para reconhecer transações duplicadas.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-internal-transfer",
+      "term": "Internal Transfer",
+      "definition": "Movimentação entre contas do próprio usuário, marcada na ingestão para ser ignorada no cálculo de despesa.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-cash-expense-ingestion",
+      "term": "Cash Expense",
+      "definition": "Gasto em dinheiro físico registrado à mão pelo usuário, que entra ao lado das transações do Open Finance.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-investment-position-ingestion",
+      "term": "Investment Position",
+      "definition": "Posição de investimento ou ação trazida do Open Finance junto com contas e cartões.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-asset-class-ingestion",
+      "term": "Asset Class",
+      "definition": "Classe da posição como o banco a informa: renda fixa (FixedIncome), ações (Stock), fundos imobiliários (RealEstateFund) ou outros (Other). Ausente quando o banco nunca a informou; nunca é deduzida do nome ou do ticker (§50).",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-account",
+      "term": "Account",
+      "definition": "Conta do usuário trazida do Open Finance, com seu saldo, atualizada a cada busca; as transações a referenciam.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-card",
+      "term": "Card",
+      "definition": "Cartão do usuário trazido do Open Finance, ao qual se referem as transações feitas nele.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-future-installment",
+      "term": "Future Installment",
+      "definition": "Parcela de uma compra no cartão que o banco já informa e que ainda não venceu. Não é gasto nem Transaction até a data dela.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-money-ingestion",
+      "term": "Money",
+      "definition": "Quantia monetária imutável, com valor e moeda, usada para o saldo da conta e o valor de transações, gastos em dinheiro e posições trazidos na ingestão.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-transactionimported",
+      "term": "TransactionImported",
+      "definition": "Fato de uma transação nova, de hash ainda inexistente, ter sido trazida do Open Finance, já com a marca de transferência interna quando for o caso.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-cashexpenserecorded",
+      "term": "CashExpenseRecorded",
+      "definition": "Fato de o usuário ter registrado à mão um gasto em dinheiro físico.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-daily-limit",
+      "term": "Daily Limit",
+      "definition": "Quanto o usuário pode gastar hoje, calculado a partir do saldo e do que ainda falta receber, pagar em contas fixas e aportar nas caixinhas até o fim do mês, dividido pelos dias restantes.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-expense",
+      "term": "Expense",
+      "definition": "Gasto já limpo, vindo da ingestão, que reduz o limite do dia.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-overspending",
+      "term": "Overspending",
+      "definition": "Excesso de gasto além do limite do dia, diluído nos dias restantes.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-spending-deviation",
+      "term": "Spending Deviation",
+      "definition": "Desvio de gasto em uma categoria detectado por médias móveis, por exemplo acima de 20% da média histórica.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-fixed-bill-daily-limit",
+      "term": "Fixed Bill",
+      "definition": "Aqui, apenas o valor das contas fixas do mês a deduzir no cálculo do limite diário.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-goal-contribution-daily-limit",
+      "term": "Goal Contribution",
+      "definition": "Aqui, apenas o valor do aporte mensal das caixinhas a deduzir no cálculo do limite diário.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-spendingcategory",
+      "term": "SpendingCategory",
+      "definition": "Categoria de gasto com seu histórico e sua média móvel, contra a qual se compara o gasto para detectar desvios.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-billceiling",
+      "term": "BillCeiling",
+      "definition": "Até quanto comprar na fatura aberta de um cartão. Só avisa.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-cardbudget",
+      "term": "CardBudget",
+      "definition": "Quanto gastar no cartão por mês, já com as parcelas, sem pesar no limite dos meses seguintes.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-daylimit",
+      "term": "DayLimit",
+      "definition": "Limite de um dia específico junto com o quanto já foi gasto nele.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-monthlyspending",
+      "term": "MonthlySpending",
+      "definition": "Total gasto numa categoria em um mês, base da média móvel da categoria.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-expensededucted",
+      "term": "ExpenseDeducted",
+      "definition": "Fato de um gasto ter reduzido o limite do dia no seu valor.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-excessdiluted",
+      "term": "ExcessDiluted",
+      "definition": "Fato de o gasto acima do limite do dia ter sido diluído nos dias restantes, reduzindo o limite de cada um.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-savings-box",
+      "term": "Savings Box",
+      "definition": "Caixinha com meta e prazo próprios, para a qual se determina um aporte mensal.",
+      "boundedContextId": "bc-goals"
+    },
+    {
+      "id": "gt-goal-contribution-goals",
+      "term": "Goal Contribution",
+      "definition": "Aporte mensal determinado para cada caixinha a partir de sua meta e de seu prazo.",
+      "boundedContextId": "bc-goals"
+    },
+    {
+      "id": "gt-fixed-bill-goals",
+      "term": "Fixed Bill",
+      "definition": "Conta fixa do mês, como aluguel ou assinatura, cadastrada pelo usuário no app.",
+      "boundedContextId": "bc-goals"
+    },
+    {
+      "id": "gt-suggested-fixed-bill",
+      "term": "Suggested Fixed Bill",
+      "definition": "Conta fixa que o app sugere ao perceber padrões nas transações, e que o usuário pode cadastrar.",
+      "boundedContextId": "bc-goals"
+    },
+    {
+      "id": "gt-contribution",
+      "term": "Contribution",
+      "definition": "Aporte efetivamente registrado numa caixinha ao reconhecer a transferência correspondente nas transações do Open Finance.",
+      "boundedContextId": "bc-goals"
+    },
+    {
+      "id": "gt-fixedbillstatus",
+      "term": "FixedBillStatus",
+      "definition": "Situação de uma conta fixa no mês: a pagar ou paga.",
+      "boundedContextId": "bc-goals"
+    },
+    {
+      "id": "gt-fixedbillpaid",
+      "term": "FixedBillPaid",
+      "definition": "Fato de uma conta fixa ter ficado paga no mês ao se reconhecer a transação do pagamento vinda do Open Finance.",
+      "boundedContextId": "bc-goals"
+    },
+    {
+      "id": "gt-monthlycontributionrecalculated",
+      "term": "MonthlyContributionRecalculated",
+      "definition": "Fato de o aporte mensal de uma caixinha ter sido recalculado: na virada do mês, a partir do que falta para a meta e dos meses até o prazo, ou para zero, quando a caixinha conclui no meio do mês.",
+      "boundedContextId": "bc-goals"
+    },
+    {
+      "id": "gt-net-worth",
+      "term": "Net Worth",
+      "definition": "Patrimônio consolidado do usuário, incluindo as ações, a partir das posições vindas pelo Open Finance.",
+      "boundedContextId": "bc-wealth-retirement"
+    },
+    {
+      "id": "gt-investment-position-wealth-retirement",
+      "term": "Investment Position",
+      "definition": "Posição de investimento ou ação já consolidada no patrimônio, acompanhada no longo prazo.",
+      "boundedContextId": "bc-wealth-retirement"
+    },
+    {
+      "id": "gt-asset-class-wealth-retirement",
+      "term": "Asset Class",
+      "definition": "Classe da posição consolidada: renda fixa (FixedIncome), ações (Stock), fundos imobiliários (RealEstateFund) ou outros (Other). Ausente enquanto o banco não a informou (§50).",
+      "boundedContextId": "bc-wealth-retirement"
+    },
+    {
+      "id": "gt-retirement-plan",
+      "term": "Retirement Plan",
+      "definition": "Plano de aposentadoria gerado a partir de um questionário e do cálculo de juros compostos e taxa de retirada.",
+      "boundedContextId": "bc-wealth-retirement"
+    },
+    {
+      "id": "gt-withdrawal-rate",
+      "term": "Withdrawal Rate",
+      "definition": "Taxa de retirada usada no cálculo do plano de aposentadoria.",
+      "boundedContextId": "bc-wealth-retirement"
+    },
+    {
+      "id": "gt-retirement-questionnaire",
+      "term": "Retirement Questionnaire",
+      "definition": "Questionário respondido pelo usuário que serve de base para gerar o plano de aposentadoria.",
+      "boundedContextId": "bc-wealth-retirement"
+    },
+    {
+      "id": "gt-retirementprojection",
+      "term": "RetirementProjection",
+      "definition": "Resultado do cálculo de juros compostos e taxa de retirada do plano de aposentadoria, com o valor-alvo e a retirada mensal.",
+      "boundedContextId": "bc-wealth-retirement"
+    },
+    {
+      "id": "gt-wealthconsolidated",
+      "term": "WealthConsolidated",
+      "definition": "Fato de o patrimônio ter sido consolidado a partir de uma posição atualizada vinda da ingestão.",
+      "boundedContextId": "bc-wealth-retirement"
+    },
+    {
+      "id": "gt-avatar",
+      "term": "Avatar",
+      "definition": "Personagem estilo Ditto na tela inicial que mostra a saúde financeira de relance.",
+      "boundedContextId": "bc-avatar"
+    },
+    {
+      "id": "gt-avatar-state",
+      "term": "Avatar State",
+      "definition": "Cor e estado do avatar, que mudam conforme o cumprimento do limite diário e das metas e contas do mês.",
+      "boundedContextId": "bc-avatar"
+    },
+    {
+      "id": "gt-financial-health",
+      "term": "Financial Health",
+      "definition": "Leitura de relance do cumprimento do limite diário e das metas e contas do mês, interpretada a partir de outros contextos.",
+      "boundedContextId": "bc-avatar"
+    },
+    {
+      "id": "gt-analysis-request",
+      "term": "Analysis Request",
+      "definition": "Pedido explícito do usuário, por clique, para que a IA analise planos de longo prazo, sugira orçamento de caixinhas ou pesquise ações.",
+      "boundedContextId": "bc-ai-advisor"
+    },
+    {
+      "id": "gt-savings-box-budget-suggestion",
+      "term": "Savings Box Budget Suggestion",
+      "definition": "Sugestão de orçamento de caixinhas produzida pela IA a pedido do usuário.",
+      "boundedContextId": "bc-ai-advisor"
+    },
+    {
+      "id": "gt-anonymized-data",
+      "term": "Anonymized Data",
+      "definition": "Dados agregados e anonimizados, os únicos do usuário enviados ao Claude, além da pergunta que ele escrever.",
+      "boundedContextId": "bc-ai-advisor"
+    },
+    {
+      "id": "gt-analysistype",
+      "term": "AnalysisType",
+      "definition": "Tipo de um pedido à IA: analisar planos de longo prazo, sugerir orçamento de caixinhas ou pesquisar informações sobre ações.",
+      "boundedContextId": "bc-ai-advisor"
+    },
+    {
+      "id": "gt-analysisanswered",
+      "term": "AnalysisAnswered",
+      "definition": "Fato de o usuário ter colado e guardado a resposta do Claude a um pedido.",
+      "boundedContextId": "bc-ai-advisor"
+    },
+    {
+      "id": "gt-conversation",
+      "term": "Conversation",
+      "definition": "Conversa com o Claude na aba IA: um resumo fixo das finanças e até 20 perguntas respondidas.",
+      "boundedContextId": "bc-ai-advisor"
+    },
+    {
+      "id": "gt-questionanswered",
+      "term": "QuestionAnswered",
+      "definition": "Fato de o Claude ter respondido uma pergunta e a resposta ter sido guardada.",
+      "boundedContextId": "bc-ai-advisor"
+    },
+    {
+      "id": "gt-credential",
+      "term": "Credential",
+      "definition": "Chave de acesso ao Open Finance, configurada pela interface pelo usuário.",
+      "boundedContextId": "bc-credentials"
+    },
+    {
+      "id": "gt-keychain",
+      "term": "Keychain",
+      "definition": "Cofre nativo do sistema operacional (Keychain ou Credential Manager), único lugar onde as credenciais são guardadas.",
+      "boundedContextId": "bc-credentials"
+    },
+    {
+      "id": "gt-credentialprovider",
+      "term": "CredentialProvider",
+      "definition": "Provedor ao qual a credencial dá acesso: Open Finance.",
+      "boundedContextId": "bc-credentials"
+    },
+    {
+      "id": "gt-credentialconfigured",
+      "term": "CredentialConfigured",
+      "definition": "Fato de o usuário ter configurado pela interface a credencial do Open Finance.",
+      "boundedContextId": "bc-credentials"
+    },
+    {
+      "id": "gt-open-bill",
+      "term": "Open Bill",
+      "definition": "Fatura em aberto do cartão: o limite usado menos as parcelas futuras. Sai do saldo no cálculo do limite diário.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-cash-withdrawal",
+      "term": "Cash Withdrawal",
+      "definition": "Saque em dinheiro: não é gasto, o dinheiro vai para a carteira.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-transactionreclassified",
+      "term": "TransactionReclassified",
+      "definition": "Fato de a marca de transferência interna de uma transação ter sido corrigida.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-categorychanged",
+      "term": "CategoryChanged",
+      "definition": "Fato de o usuário ter trocado a categoria de um gasto por outra que já existe.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-categoryrule",
+      "term": "CategoryRule",
+      "definition": "Regra do usuário que põe as compras com um nome de loja sempre na mesma categoria.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-billing-cycle",
+      "term": "BillingCycle",
+      "definition": "Dias em que a fatura de um cartão fecha e vence, informados pelo usuário; dizem em que fatura cai cada compra.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-cardbillsupdated",
+      "term": "CardBillsUpdated",
+      "definition": "Fato de as faturas de um cartão, separadas pelo vencimento, terem mudado.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-dated-bill",
+      "term": "DatedBill",
+      "definition": "O que vence de um cartão numa data: a parte devida e as parcelas que ainda entram.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-dated-bill-daily-limit",
+      "term": "DatedBill",
+      "definition": "O que o limite desconta de um cartão numa data de vencimento.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-counterparty-name",
+      "term": "Counterparty Name",
+      "definition": "Nome de quem pagou uma entrada ou recebeu uma saída, como a fonte do Open Finance o informa.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-counterpartyidentified",
+      "term": "CounterpartyIdentified",
+      "definition": "Fato de a fonte ter informado o nome da contraparte de uma transação já importada.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-accountmovement",
+      "term": "AccountMovement",
+      "definition": "Por que o dinheiro entrou numa conta ou saiu dela: receita, gasto, fatura paga, investimento, saque ou transferência entre as contas do usuário.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-oneoff",
+      "term": "One-Off Expense",
+      "definition": "Um gasto que o usuário marcou como um que não vai se repetir. Fica fora só da média do CardBudget.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-expected-income",
+      "term": "Expected Income",
+      "definition": "Receita que o usuário espera receber no mês, como o salário, cadastrada no app e reconhecida no depósito, pela palavra-chave na descrição ou no nome de quem pagou.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-wallet",
+      "term": "Wallet",
+      "definition": "Dinheiro físico que o usuário tem na carteira; entra no saldo do limite diário.",
+      "boundedContextId": "bc-daily-limit"
+    },
+    {
+      "id": "gt-savings-group",
+      "term": "Savings Group",
+      "definition": "Dinheiro que o banco informa sob um mesmo nome de investimento, dividido entre caixinhas e uma parte fora delas.",
+      "boundedContextId": "bc-goals"
+    },
+    {
+      "id": "gt-group-movement",
+      "term": "Group Movement",
+      "definition": "Aplicação ou resgate percebido no grupo do banco, à espera de o usuário dizer de qual caixinha foi.",
+      "boundedContextId": "bc-goals"
+    },
+    {
+      "id": "gt-fixedbilloverdue",
+      "term": "FixedBillOverdue",
+      "definition": "Fato de uma conta fixa ter passado do vencimento sem pagamento reconhecido no mês.",
+      "boundedContextId": "bc-goals"
+    },
+    {
+      "id": "gt-contributionmissed",
+      "term": "ContributionMissed",
+      "definition": "Fato de uma caixinha ter passado do dia do aporte sem aporte reconhecido no mês.",
+      "boundedContextId": "bc-goals"
+    },
+    {
+      "id": "gt-legend",
+      "term": "Legend",
+      "definition": "Lista local que liga cada rótulo do pedido, como \"Caixinha 1\", ao nome real; nunca entra no texto levado ao Claude.",
+      "boundedContextId": "bc-ai-advisor"
+    }
+  ]
+}

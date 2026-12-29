@@ -1,0 +1,26 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+daily-limit = { path = "../daily-limit", features = ["serde"] }
+goals = { path = "../goals", features = ["serde"] }
+avatar = { path = "../avatar" }
+credentials = { path = "../credentials" }
+ingestion = { path = "../ingestion" }
+wealth = { path = "../wealth", features = ["serde"] }
+ai-advisor = { path = "../ai-advisor", features = ["serde"] }
+rust_decimal = { version = "1.43.0", default-features = false, features = ["std"] }
+serde = { version = "1.0", features = ["derive"] }
+time = { version = "0.3.55", features = ["formatting"] }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rust_decimal_macros = "1.40.0"
+serde_json = "1.0"
+time = { version = "0.3.55", features = ["macros"] }
