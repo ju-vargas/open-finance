@@ -305,6 +305,7 @@ impl OpenFinanceSource for WithPositions {
     fn fetch(&self) -> Result<SourceSnapshot, SourceError> {
         Ok(SourceSnapshot {
             updated_at: None,
+            former_dates: std::collections::BTreeMap::new(),
             accounts: vec![],
             cards: vec![],
             transactions: vec![],

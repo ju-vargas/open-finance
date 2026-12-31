@@ -14,6 +14,8 @@ flowchart TB
     DailyLimit e SpendingCategory reagem a TransactionReclassified.
     Transaction levanta CounterpartyIdentified pelo comando SyncOpenFinance.
     DailyLimit reage a CounterpartyIdentified.
+    Transaction levanta TransactionDateCorrected pelo comando SyncOpenFinance.
+    DailyLimit e SpendingCategory reagem a TransactionDateCorrected.
     Transaction levanta CategoryChanged pelo comando ChangeCategory.
     SpendingCategory reage a CategoryChanged.
     CashExpense levanta CashExpenseRecorded pelo comando RecordCashExpense.
@@ -99,6 +101,7 @@ flowchart TB
   evt_ingestion_transaction_imported["TransactionImported"]
   evt_ingestion_transaction_reclassified["TransactionReclassified"]
   evt_ingestion_transaction_counterparty_identified["CounterpartyIdentified"]
+  evt_ingestion_transaction_date_corrected["TransactionDateCorrected"]
   evt_ingestion_transaction_category_changed["CategoryChanged"]
   evt_ingestion_cashexpense_recorded["CashExpenseRecorded"]
   evt_ingestion_cashexpense_category_changed["CategoryChanged"]
@@ -151,6 +154,9 @@ flowchart TB
   evt_ingestion_transaction_reclassified --> agg_daily_limit_spendingcategory
   agg_ingestion_transaction -->|"SyncOpenFinance"| evt_ingestion_transaction_counterparty_identified
   evt_ingestion_transaction_counterparty_identified --> agg_daily_limit_dailylimit
+  agg_ingestion_transaction -->|"SyncOpenFinance"| evt_ingestion_transaction_date_corrected
+  evt_ingestion_transaction_date_corrected --> agg_daily_limit_dailylimit
+  evt_ingestion_transaction_date_corrected --> agg_daily_limit_spendingcategory
   agg_ingestion_transaction -->|"ChangeCategory"| evt_ingestion_transaction_category_changed
   evt_ingestion_transaction_category_changed --> agg_daily_limit_spendingcategory
   agg_ingestion_cashexpense -->|"RecordCashExpense"| evt_ingestion_cashexpense_recorded

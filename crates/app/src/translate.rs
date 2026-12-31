@@ -4,7 +4,7 @@
 
 use daily_limit::inbound::{
     CardPurchase, CashExpenseRecorded, CategoryChanged, CounterpartyIdentified, ExpenseRef,
-    TransactionImported, TransactionReclassified,
+    TransactionDateCorrected, TransactionImported, TransactionReclassified,
 };
 use ingestion::{ExpenseId, IngestionEvent};
 
@@ -26,6 +26,7 @@ pub enum DailyLimitInbound {
     },
     Imported(TransactionImported),
     Reclassified(TransactionReclassified),
+    DateCorrected(TransactionDateCorrected),
     CounterpartyIdentified(CounterpartyIdentified),
     CashExpense(CashExpenseRecorded),
     CategoryChanged(CategoryChanged),
@@ -121,6 +122,27 @@ pub fn translate(event: &IngestionEvent) -> Result<Option<DailyLimitInbound>> {
             category: category.clone(),
             is_internal_transfer: *is_internal_transfer,
             is_cash_withdrawal: *is_cash_withdrawal,
+        }),
+        IngestionEvent::TransactionDateCorrected {
+            transaction_id,
+            date,
+            amount,
+            category,
+            is_internal_transfer,
+            is_cash_withdrawal,
+            card_id,
+            ..
+        } => DailyLimitInbound::DateCorrected(TransactionDateCorrected {
+            transaction_id: id(daily_limit::TransactionId::new(transaction_id.as_str()))?,
+            date: *date,
+            amount: money(amount)?,
+            category: category.clone(),
+            is_internal_transfer: *is_internal_transfer,
+            is_cash_withdrawal: *is_cash_withdrawal,
+            card_id: card_id
+                .as_ref()
+                .map(|c| id(daily_limit::CardId::new(c.as_str())))
+                .transpose()?,
         }),
         IngestionEvent::CashExpenseRecorded {
             cash_expense_id,

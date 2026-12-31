@@ -74,6 +74,7 @@ fn apply_daily_limit(
         }
         DailyLimitInbound::Imported(tx) => dl.apply_transaction_imported(tx, now),
         DailyLimitInbound::Reclassified(tx) => dl.apply_transaction_reclassified(tx, now),
+        DailyLimitInbound::DateCorrected(tx) => dl.apply_transaction_date_corrected(tx, now),
         DailyLimitInbound::CounterpartyIdentified(tx) => dl.apply_counterparty_identified(tx, now),
         DailyLimitInbound::CashExpense(cash) => dl.apply_cash_expense_recorded(cash, now),
         DailyLimitInbound::CategoryChanged(_) => Ok(()),
@@ -95,6 +96,8 @@ pub(crate) fn react_spending_category(
             &tx.category,
             !tx.is_internal_transfer && tx.amount.is_negative(),
         ),
+        // Só muda o mês de um gasto que a categoria já conta.
+        DailyLimitInbound::DateCorrected(tx) => (&tx.category, false),
         DailyLimitInbound::CashExpense(cash) => (&cash.category, true),
         // Dois Aggregates, um por gravação: sai da antiga e entra na nova. Se
         // a segunda falhar, o evento volta e as duas são refeitas (TC2).
@@ -154,6 +157,9 @@ fn apply_spending_category(
         DailyLimitInbound::Imported(tx) => category.apply_transaction_imported(tx, today, now),
         DailyLimitInbound::Reclassified(tx) => {
             category.apply_transaction_reclassified(tx, today, now)
+        }
+        DailyLimitInbound::DateCorrected(tx) => {
+            category.apply_transaction_date_corrected(tx, today, now)
         }
         DailyLimitInbound::CashExpense(cash) => {
             category.apply_cash_expense_recorded(cash, today, now)

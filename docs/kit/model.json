@@ -245,7 +245,7 @@
         "Uma transação marcada como transferência interna não entra no cálculo de despesa."
       ],
       "rootEntity": "Transaction",
-      "description": "Transaction isola cada transação bruta com o seu hash e a sua classificação, e referencia conta ou cartão por identidade. Deduplicar por hash é condição para executar o comando de registrar uma transação importada do Open Finance: antes de registrá-la, a importação confere se já existe outra Transaction com o mesmo hash e, se existe, não a registra de novo. O registro de uma transação é uma consequência no DailyLimit e no SpendingCategory, que reagem por consistência eventual aos dados limpos que Ingestion entrega como fornecedor; Goals também lê as transações, como conformista, para sugerir contas fixas e para reconhecer o pagamento de uma FixedBill e a transferência de aporte de uma SavingsBox, que reagem por consistência eventual. Entram as transações já lançadas e, do cartão, também as pendentes com data até hoje. Uma transação pode ser saque em dinheiro, que não é gasto: o dinheiro vai para a carteira. O comando CorrectInternalTransfer corrige a marca de transferência interna, hoje quando a sincronização encontra o par de uma transferência entre contas do próprio usuário, e os consumidores reagem a TransactionReclassified. A transação guarda o nome da contraparte quando a fonte o informa; esse nome não entra no hash. Se ele só chega numa sincronização posterior, a transação já gravada o recebe e levanta CounterpartyIdentified. O comando ChangeCategory troca a categoria de um gasto por outra, que já existe ou é nova, a pedido do usuário, e levanta CategoryChanged; uma entrada, um saque ou uma transferência interna não troca de categoria, e uma sincronização posterior não desfaz a troca. A troca vale para as outras transações com o mesmo nome, pela CategoryRule, ou só para esta, se o usuário escolher: nesse caso, nenhuma CategoryRule muda a categoria dela depois. O comando AnnotateExpense guarda ou apaga a nota do usuário num gasto, sem levantar evento; a nota não entra na descrição nem no hash. O comando MarkOneOff diz que um gasto não vai se repetir, e ele sai da média do CardBudget, sem levantar evento.",
+      "description": "Transaction isola cada transação bruta com o seu hash e a sua classificação, e referencia conta ou cartão por identidade. Deduplicar por hash é condição para executar o comando de registrar uma transação importada do Open Finance: antes de registrá-la, a importação confere se já existe outra Transaction com o mesmo hash e, se existe, não a registra de novo. O registro de uma transação é uma consequência no DailyLimit e no SpendingCategory, que reagem por consistência eventual aos dados limpos que Ingestion entrega como fornecedor; Goals também lê as transações, como conformista, para sugerir contas fixas e para reconhecer o pagamento de uma FixedBill e a transferência de aporte de uma SavingsBox, que reagem por consistência eventual. Entram as transações já lançadas e, do cartão, também as pendentes com data até hoje. Uma transação pode ser saque em dinheiro, que não é gasto: o dinheiro vai para a carteira. O comando CorrectInternalTransfer corrige a marca de transferência interna, hoje quando a sincronização encontra o par de uma transferência entre contas do próprio usuário, e os consumidores reagem a TransactionReclassified. A transação guarda o nome da contraparte quando a fonte o informa; esse nome não entra no hash. Se ele só chega numa sincronização posterior, a transação já gravada o recebe e levanta CounterpartyIdentified. A data é o dia em São Paulo; uma transação já gravada com o dia em UTC é corrigida pela sincronização, com o hash, e levanta TransactionDateCorrected. O comando ChangeCategory troca a categoria de um gasto por outra, que já existe ou é nova, a pedido do usuário, e levanta CategoryChanged; uma entrada, um saque ou uma transferência interna não troca de categoria, e uma sincronização posterior não desfaz a troca. A troca vale para as outras transações com o mesmo nome, pela CategoryRule, ou só para esta, se o usuário escolher: nesse caso, nenhuma CategoryRule muda a categoria dela depois. O comando AnnotateExpense guarda ou apaga a nota do usuário num gasto, sem levantar evento; a nota não entra na descrição nem no hash. O comando MarkOneOff diz que um gasto não vai se repetir, e ele sai da média do CardBudget, sem levantar evento.",
       "boundedContextId": "bc-ingestion",
       "consistencyBoundary": "Os dados de uma transação trazida do Open Finance, o seu hash e a marca de transferência interna são mantidos consistentes na mesma transação."
     },
@@ -2070,6 +2070,56 @@
       "description": "A sincronização passou a trazer o nome da contraparte de uma transação já importada que ainda não o tinha. O evento leva a versão mais nova da transação. DailyLimit tenta reconhecer com ele uma receita esperada pendente, sem lançar gasto."
     },
     {
+      "id": "evt-ingestion-transaction-date-corrected",
+      "kind": "domain-event",
+      "label": "TransactionDateCorrected",
+      "command": "SyncOpenFinance",
+      "consumers": [
+        "agg-daily-limit-dailylimit",
+        "agg-daily-limit-spendingcategory"
+      ],
+      "attributes": [
+        {
+          "name": "transactionId",
+          "type": "TransactionId"
+        },
+        {
+          "name": "occurredOn",
+          "type": "DateTime"
+        },
+        {
+          "name": "previousDate",
+          "type": "Date"
+        },
+        {
+          "name": "date",
+          "type": "Date"
+        },
+        {
+          "name": "amount",
+          "type": "Money"
+        },
+        {
+          "name": "category",
+          "type": "string"
+        },
+        {
+          "name": "isInternalTransfer",
+          "type": "boolean"
+        },
+        {
+          "name": "isCashWithdrawal",
+          "type": "boolean"
+        },
+        {
+          "name": "cardId",
+          "type": "CardId"
+        }
+      ],
+      "aggregateId": "agg-ingestion-transaction",
+      "description": "A sincronização corrigiu o dia de uma transação já importada, gravada com o dia em UTC em vez do dia em São Paulo. O evento leva a versão mais nova da transação e o dia anterior. DailyLimit tira do gasto de hoje a compra que era de outro dia, ou passa a contá-la hoje, e SpendingCategory passa o gasto para o mês certo."
+    },
+    {
       "id": "evt-ingestion-transaction-category-changed",
       "kind": "domain-event",
       "label": "CategoryChanged",
@@ -2279,7 +2329,7 @@
         }
       ],
       "aggregateId": "agg-daily-limit-dailylimit",
-      "description": "Em reação a TransactionImported, TransactionReclassified ou CashExpenseRecorded, o gasto reduziu o limite do dia no seu valor. Avatar reage atualizando o cumprimento do limite do dia e o seu estado; se o gasto passou do limite, o próprio DailyLimit segue com ExcessDiluted."
+      "description": "Em reação a TransactionImported, TransactionReclassified, TransactionDateCorrected ou CashExpenseRecorded, o gasto reduziu o limite do dia no seu valor. Avatar reage atualizando o cumprimento do limite do dia e o seu estado; se o gasto passou do limite, o próprio DailyLimit segue com ExcessDiluted."
     },
     {
       "id": "evt-daily-limit-dailylimit-excess-diluted",
@@ -3447,6 +3497,12 @@
       "id": "gt-counterpartyidentified",
       "term": "CounterpartyIdentified",
       "definition": "Fato de a fonte ter informado o nome da contraparte de uma transação já importada.",
+      "boundedContextId": "bc-ingestion"
+    },
+    {
+      "id": "gt-transactiondatecorrected",
+      "term": "TransactionDateCorrected",
+      "definition": "Fato de o dia de uma transação já importada ter sido corrigido para o dia em São Paulo.",
       "boundedContextId": "bc-ingestion"
     },
     {

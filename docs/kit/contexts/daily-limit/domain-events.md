@@ -17,7 +17,7 @@ O limite de cada dia restante foi calculado como (Saldo + Receitas a receber −
 
 #### ExpenseDeducted
 
-Em reação a TransactionImported, TransactionReclassified ou CashExpenseRecorded, o gasto reduziu o limite do dia no seu valor. Avatar reage atualizando o cumprimento do limite do dia e o seu estado; se o gasto passou do limite, o próprio DailyLimit segue com ExcessDiluted.
+Em reação a TransactionImported, TransactionReclassified, TransactionDateCorrected ou CashExpenseRecorded, o gasto reduziu o limite do dia no seu valor. Avatar reage atualizando o cumprimento do limite do dia e o seu estado; se o gasto passou do limite, o próprio DailyLimit segue com ExcessDiluted.
 
 **Payload**:
 - `dailyLimitId: DailyLimitId`
@@ -98,6 +98,7 @@ As compras da fatura passaram do teto. O processo termina aqui, com o aviso na t
 - TransactionImported, levantado por Transaction (Ingestion)
 - TransactionReclassified, levantado por Transaction (Ingestion)
 - CounterpartyIdentified, levantado por Transaction (Ingestion)
+- TransactionDateCorrected, levantado por Transaction (Ingestion)
 - CashExpenseRecorded, levantado por CashExpense (Ingestion)
 - SavingsBoxCreated, levantado por SavingsBox (Goals)
 - ContributionRecorded, levantado por SavingsBox (Goals)
@@ -113,6 +114,7 @@ As compras da fatura passaram do teto. O processo termina aqui, com o aviso na t
 
 - TransactionImported, levantado por Transaction (Ingestion)
 - TransactionReclassified, levantado por Transaction (Ingestion)
+- TransactionDateCorrected, levantado por Transaction (Ingestion)
 - CategoryChanged, levantado por Transaction (Ingestion)
 - CashExpenseRecorded, levantado por CashExpense (Ingestion)
 - CategoryChanged, levantado por CashExpense (Ingestion)

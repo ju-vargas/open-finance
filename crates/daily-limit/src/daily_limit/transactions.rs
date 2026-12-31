@@ -5,8 +5,8 @@ use time::OffsetDateTime;
 use super::{DailyLimit, DailyLimitError, DailyLimitEvent, Expense, Marking, Result};
 use crate::TransactionId;
 use crate::inbound::{
-    CashExpenseRecorded, CounterpartyIdentified, ExpenseRef, TransactionImported,
-    TransactionReclassified,
+    CashExpenseRecorded, CounterpartyIdentified, ExpenseRef, TransactionDateCorrected,
+    TransactionImported, TransactionReclassified,
 };
 use crate::money::Money;
 
@@ -160,6 +160,46 @@ impl DailyLimit {
             // é recalculado com os gastos de hoje corrigidos (D2).
             dl.recalculate(now)?;
             if deducted_today {
+                dl.emit_deducted(now);
+            }
+            Ok(())
+        })
+    }
+
+    /// Reação a TransactionDateCorrected (HR4): o gasto passa para o dia certo.
+    /// O que não é gasto, ou já é de um dia fechado, não muda nada. Idempotente.
+    pub fn apply_transaction_date_corrected(
+        &mut self,
+        tx: TransactionDateCorrected,
+        now: OffsetDateTime,
+    ) -> Result<()> {
+        self.check_currency(tx.amount)?;
+        if tx.is_internal_transfer || tx.is_cash_withdrawal || !tx.amount.is_negative() {
+            return Ok(());
+        }
+        let key = ExpenseRef::Transaction(tx.transaction_id.clone());
+        let counted_on = self.expenses.get(&key).map(|e| e.date);
+        let counts = tx.date >= self.today
+            && self.month.contains(tx.date)
+            && !self.not_expenses.contains(&tx.transaction_id);
+        if counted_on == counts.then_some(tx.date) {
+            return Ok(());
+        }
+        self.transact(|dl| {
+            dl.processed.insert(key.clone());
+            dl.expenses.remove(&key);
+            if counts {
+                dl.expenses.insert(
+                    key,
+                    Expense {
+                        date: tx.date,
+                        amount: tx.amount.negated(),
+                        card_id: tx.card_id,
+                    },
+                );
+            }
+            dl.recalculate(now)?;
+            if counts && tx.date == dl.today {
                 dl.emit_deducted(now);
             }
             Ok(())

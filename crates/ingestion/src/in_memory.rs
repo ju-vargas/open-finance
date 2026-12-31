@@ -113,7 +113,16 @@ impl TransactionRepository for InMemoryIngestionStore {
         if stored.version() != transaction.version() {
             return Err(RepositoryError::Conflict);
         }
+        let old_hash = stored.hash().clone();
+        if old_hash != *transaction.hash() && inner.hashes.contains_key(transaction.hash()) {
+            return Err(RepositoryError::AlreadyExists);
+        }
         transaction.set_version(next_version(transaction.version())?);
+        inner.hashes.remove(&old_hash);
+        inner.hashes.insert(
+            transaction.hash().clone(),
+            transaction.transaction_id().clone(),
+        );
         inner.outbox.extend(transaction.take_events());
         inner
             .transactions

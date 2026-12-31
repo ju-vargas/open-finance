@@ -527,6 +527,68 @@ fn data_e_a_data_utc_sem_voltar_um_dia() {
 }
 
 #[test]
+fn com_hora_vale_o_dia_em_sao_paulo_hr2() {
+    let cases = [
+        ("2026-12-16T00:40:00.000Z", date!(2026 - 12 - 15)),
+        ("2026-12-16T02:59:59.999Z", date!(2026 - 12 - 15)),
+        ("2026-12-16T00:00:01.000Z", date!(2026 - 12 - 15)),
+        ("2026-12-16T03:00:00.000Z", date!(2026 - 12 - 16)),
+        ("2026-12-16T15:10:00.000Z", date!(2026 - 12 - 16)),
+        ("2026-12-15T21:40:00-03:00", date!(2026 - 12 - 15)),
+        ("2026-12-01T01:00:00.000Z", date!(2026 - 11 - 30)),
+        // Só o dia, sem hora.
+        ("2026-12-16T00:00:00.000Z", date!(2026 - 12 - 16)),
+        // No horário de verão de 2018, São Paulo estava a 2 horas do UTC.
+        ("2018-12-10T02:30:00.000Z", date!(2018 - 12 - 10)),
+    ];
+    let mut w = World::happy();
+    let list = cases
+        .iter()
+        .enumerate()
+        .map(|(i, (text, _))| {
+            let name = format!("h{i}");
+            on(tx(&name, "acc-checking", json!(-1), &name), text)
+        })
+        .collect();
+    w.transactions.insert("acc-checking".into(), vec![list]);
+    let s = fetch(&w.serve()).unwrap();
+    for (i, (text, day)) in cases.iter().enumerate() {
+        assert_eq!(tx_by_id(&s, &format!("h{i}")).date, *day, "{text}");
+    }
+    assert_eq!(s.former_dates["h0"], date!(2026 - 12 - 16));
+    assert_eq!(s.former_dates["h6"], date!(2026 - 12 - 01));
+    let shifted: Vec<&str> = s.former_dates.keys().map(String::as_str).collect();
+    assert_eq!(shifted, ["h0", "h1", "h2", "h5", "h6"]);
+}
+
+#[test]
+fn pendente_de_hoje_a_noite_nao_e_parcela_futura_hr2() {
+    let mut w = World::happy();
+    let pending = |id: &str, date: &str| {
+        let mut t = on(tx(id, "acc-card", json!(30), id), date);
+        t["status"] = json!("PENDING");
+        t
+    };
+    w.transactions.insert(
+        "acc-card".into(),
+        vec![vec![
+            pending("noite", "2026-12-18T00:40:00.000Z"),
+            pending("parcela", "2026-12-18T03:00:00.000Z"),
+        ]],
+    );
+    let s = fetch(&w.serve()).unwrap();
+    assert_eq!(tx_by_id(&s, "noite").date, TODAY);
+    assert!(s.transactions.iter().all(|t| t.id != "parcela"));
+    let future: Vec<&str> = s
+        .cards
+        .iter()
+        .flat_map(|c| &c.future_installments)
+        .map(|i| i.description.as_str())
+        .collect();
+    assert_eq!(future, ["parcela"]);
+}
+
+#[test]
 fn pendente_do_cartao_ate_hoje_entra_como_lancada_pp1() {
     let mut w = World::happy();
     let mut pending = tx("tp", "acc-card", json!(30), "PENDENTE");
@@ -2160,6 +2222,103 @@ fn entradas_do_dia_com_os_dados_reais() {
         .inflows_around(&secret, &ids, today, day)
         .unwrap();
     println!("{found:#?}");
+}
+
+// ---------- as horas das transações (HR1) ----------
+
+fn time_world() -> World {
+    let mut w = World::happy();
+    w.transactions.insert(
+        "acc-checking".into(),
+        vec![vec![
+            on(
+                tx("t1", "acc-checking", json!(-5000), "PADARIA"),
+                "2026-12-10T00:00:00.000Z",
+            ),
+            on(
+                tx("t2", "acc-checking", json!(30), "PIX FULANO"),
+                "2026-11-20T12:00:00.000Z",
+            ),
+        ]],
+    );
+    let mut pending = on(
+        tx("t3", "acc-card", json!(77), "LOJA"),
+        "2026-12-09T21:40:00-03:00",
+    );
+    pending["status"] = json!("PENDING");
+    let mut odd = on(
+        tx("t4", "acc-card", json!(78), "LOJA"),
+        "2026-12-09T03:00:00.000Z",
+    );
+    odd["status"] = json!("ACME LTDA");
+    w.transactions
+        .insert("acc-card".into(), vec![vec![pending, odd]]);
+    w
+}
+
+fn time_diagnosis(server: &FakePluggy) -> adapters::TimeDiagnosis {
+    let ids = [ConnectionId::new(ITEM_A).unwrap()];
+    server
+        .connector()
+        .time_diagnosis(&secret(), &ids, TODAY, date!(2026 - 12 - 09))
+        .unwrap()
+}
+
+#[test]
+fn mostra_a_hora_em_utc_das_transacoes_perto_do_dia_hr1() {
+    let d = time_diagnosis(&time_world().serve());
+    let near: Vec<(bool, &str, &str)> = d
+        .near_day
+        .iter()
+        .map(|t| (t.is_card, t.status, t.utc.as_str()))
+        .collect();
+    assert_eq!(
+        near,
+        [
+            (true, "OUTRO", "2026-12-09 03:00:00"),
+            (false, "POSTED", "2026-12-10 00:00:00"),
+            (true, "PENDING", "2026-12-10 00:40:00"),
+        ]
+    );
+    assert_eq!(d.account_times["00:00:00"], 1);
+    assert_eq!(d.account_times["com hora"], 1);
+    assert_eq!(d.card_times["03:00:00"], 1);
+    assert_eq!(d.card_times["com hora"], 1);
+}
+
+#[test]
+fn as_horas_nao_mostram_nomes_ids_nem_valores_hr1() {
+    let text = format!("{:?}", time_diagnosis(&time_world().serve()));
+    for secret in [
+        "PADARIA", "FULANO", "LOJA", "ACME", "5000", "77", "t1", "acc-",
+    ] {
+        assert!(!text.contains(secret), "{secret}");
+    }
+}
+
+/// As horas das transações perto de um dia (HR1), como `DAY=AAAA-MM-DD`: só
+/// conta ou cartão, o estado, a data e a hora.
+#[test]
+#[ignore = "chama a API real do Pluggy com a sua credencial"]
+fn horas_com_os_dados_reais() {
+    let id = std::env::var("PLUGGY_CLIENT_ID").unwrap();
+    let key = zeroize::Zeroizing::new(std::env::var("PLUGGY_CLIENT_SECRET").unwrap());
+    let items = std::env::var("PLUGGY_ITEM_IDS").unwrap();
+    let day = time::Date::parse(
+        &std::env::var("DAY").unwrap(),
+        time::macros::format_description!("[year]-[month]-[day]"),
+    )
+    .unwrap();
+    let secret = CredentialSecret::open_finance(&id, &key).unwrap();
+    let ids: Vec<ConnectionId> = items
+        .split(',')
+        .map(|i| ConnectionId::new(i).unwrap())
+        .collect();
+    let today = time::OffsetDateTime::now_utc().date();
+    let d = PluggyConnector::new()
+        .time_diagnosis(&secret, &ids, today, day)
+        .unwrap();
+    println!("{d:#?}");
 }
 
 // ---------- a classe do investimento (AC2) ----------

@@ -81,6 +81,7 @@ impl OpenFinanceSource for Electricity {
                 .collect(),
             positions: Some(vec![]),
             updated_at: None,
+            former_dates: std::collections::BTreeMap::new(),
         })
     }
 }

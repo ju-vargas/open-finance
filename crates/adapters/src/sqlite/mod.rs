@@ -340,6 +340,8 @@ struct StoredRow<'a> {
     key: &'a str,
     version: u64,
     state: &'a str,
+    /// As colunas além do estado que podem mudar.
+    columns: &'a [(&'a str, &'a str)],
 }
 
 /// Implementa todos os repositórios, a outbox e os cursores do despachante.
@@ -528,6 +530,7 @@ impl SqliteStore {
             key,
             version,
             state,
+            columns,
         } = *row;
         let mut next = aggregate.clone();
         let payloads = serialize_events(&take_events(&mut next))?;
@@ -559,6 +562,13 @@ impl SqliteStore {
             } else {
                 Fail::NotFound
             });
+        }
+        for (column, value) in columns {
+            tx.execute(
+                &format!("UPDATE {table} SET {column} = ?1 WHERE {key_column} = ?2"),
+                rusqlite::params![value, key],
+            )
+            .map_err(classify)?;
         }
         append_events(&tx, context, &payloads)?;
         tx.commit().map_err(unavailable)?;

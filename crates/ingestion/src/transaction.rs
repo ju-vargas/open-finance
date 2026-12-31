@@ -39,6 +39,15 @@ pub enum TransactionSource {
     Card(CardId),
 }
 
+impl TransactionSource {
+    fn card_id(&self) -> Option<&CardId> {
+        match self {
+            Self::Card(id) => Some(id),
+            Self::Account(_) => None,
+        }
+    }
+}
+
 /// Transaction Hash: data + valor + descrição, normalizados (I4).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TransactionHash(String);
@@ -274,10 +283,7 @@ impl Transaction {
             is_internal_transfer: tx.is_internal_transfer,
             is_cash_withdrawal: tx.is_cash_withdrawal,
             counterparty_name: tx.counterparty_name.clone(),
-            card_id: match &tx.source {
-                TransactionSource::Card(id) => Some(id.clone()),
-                TransactionSource::Account(_) => None,
-            },
+            card_id: tx.source.card_id().cloned(),
             was_future_installment: false,
         });
         Ok(tx)
@@ -399,6 +405,27 @@ impl Transaction {
             is_cash_withdrawal: self.is_cash_withdrawal,
         });
         Ok(())
+    }
+
+    /// CorrectTransactionDate (HR4): o hash acompanha a data. Só levanta
+    /// evento se o dia mudou.
+    pub fn correct_date(&mut self, date: Date, now: OffsetDateTime) {
+        if self.date == date {
+            return;
+        }
+        let previous_date = std::mem::replace(&mut self.date, date);
+        self.hash = TransactionHash::of(date, &self.amount, &self.description);
+        self.events.push(IngestionEvent::TransactionDateCorrected {
+            transaction_id: self.id.clone(),
+            occurred_on: now,
+            previous_date,
+            date,
+            amount: self.amount,
+            category: self.category.clone(),
+            is_internal_transfer: self.is_internal_transfer,
+            is_cash_withdrawal: self.is_cash_withdrawal,
+            card_id: self.source.card_id().cloned(),
+        });
     }
 
     /// ChangeCategory (TC1): só de um gasto. Só levanta evento se a categoria

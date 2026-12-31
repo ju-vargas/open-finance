@@ -166,6 +166,7 @@ impl ingestion::OpenFinanceSource for Bank {
     fn fetch(&self) -> Result<ingestion::SourceSnapshot, ingestion::SourceError> {
         Ok(ingestion::SourceSnapshot {
             updated_at: None,
+            former_dates: std::collections::BTreeMap::new(),
             accounts: vec![],
             cards: vec![],
             transactions: vec![],

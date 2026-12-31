@@ -1,14 +1,14 @@
 //! Comando **SyncOpenFinance** (I1): busca na fonte e importa.
 //!
 //! - Cada Aggregate é gravado na sua própria transação (`AGENTS.md`), e os
-//!   eventos entram numa outbox única, na ordem do D2: transações (da mais
-//!   antiga para a mais nova), reclassificações e nomes de contraparte
-//!   completados (CP2), depois contas, cartões e posições.
+//!   eventos entram numa outbox única, na ordem do D2: datas corrigidas (HR4),
+//!   transações (da mais antiga para a mais nova), reclassificações e nomes de
+//!   contraparte completados (CP2), depois contas, cartões e posições.
 //! - Tudo o que vem da fonte é validado; um item inválido é descartado e
 //!   contado, sem travar o resto.
 //! - Repetir a sincronização não duplica nada (hash e "só publica se mudou").
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use rust_decimal::Decimal;
@@ -61,6 +61,9 @@ pub struct SourceSnapshot {
     pub positions: Option<Vec<SourcePosition>>,
     /// Quando a fonte leu o banco pela última vez, se ela informa (EX3).
     pub updated_at: Option<OffsetDateTime>,
+    /// Pelo id da transação, o dia em UTC, se não é o de São Paulo: ela pode
+    /// estar gravada com ele (HR3).
+    pub former_dates: BTreeMap<String, Date>,
 }
 
 #[derive(Clone)]
@@ -149,6 +152,8 @@ pub struct SyncReport {
     pub reclassified: usize,
     /// Transações já gravadas que ganharam o nome da contraparte (CP2).
     pub identified: usize,
+    /// Transações já gravadas que passaram para o dia certo (HR4).
+    pub dates_corrected: usize,
     pub rejected: usize,
     /// Quando a fonte leu o banco pela última vez (EX3).
     pub source_updated_at: Option<OffsetDateTime>,
@@ -226,11 +231,13 @@ where
         })
     };
 
+    // Antes da deduplicação, que compara com as datas gravadas.
+    correct_dates(&snapshot, store, now, &mut report)?;
     let Prepared {
         mut pending,
         namings,
         now_internal,
-    } = prepare_transactions(&snapshot.transactions, known, store, now, &mut report)?;
+    } = prepare_transactions(&snapshot, known, store, now, &mut report)?;
 
     // Pares entre contas próprias, nesta sincronização e com as anteriores.
     let to_reclassify = pair_internal_transfers(&mut pending, store, now_internal)?;
@@ -253,10 +260,66 @@ where
     Ok(report)
 }
 
+/// Passa para o dia certo as transações gravadas com o dia em UTC (HR4). Da
+/// mais antiga para a mais nova: a primeira de duas iguais libera o hash da
+/// segunda.
+fn correct_dates<R>(
+    snapshot: &SourceSnapshot,
+    store: &R,
+    now: OffsetDateTime,
+    report: &mut SyncReport,
+) -> Result<(), RepositoryError>
+where
+    R: TransactionRepository + ?Sized,
+{
+    let mut shifted: Vec<(&SourceTransaction, Date)> = snapshot
+        .transactions
+        .iter()
+        .filter_map(|t| Some((t, *snapshot.former_dates.get(&t.id)?)))
+        .collect();
+    shifted.sort_by_key(|(t, _)| t.date);
+    for (raw, former_date) in shifted {
+        let Ok(id) = TransactionId::new(&raw.id) else {
+            continue;
+        };
+        let Some(mut tx) = store
+            .transaction_by_id(&id)?
+            .filter(|tx| tx.date() == former_date)
+        else {
+            continue;
+        };
+        tx.correct_date(raw.date, now);
+        match TransactionRepository::save(store, &mut tx) {
+            Ok(()) => report.dates_corrected = report.dates_corrected.saturating_add(1),
+            // O dia certo já tem uma transação igual.
+            Err(RepositoryError::AlreadyExists) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
+/// O hash com que a transação já está gravada: o de hoje ou o do dia em UTC
+/// (HR3).
+fn stored_hash<R: TransactionRepository + ?Sized>(
+    draft: &Transaction,
+    former_date: Option<Date>,
+    store: &R,
+) -> Result<Option<TransactionHash>, RepositoryError> {
+    if store.contains_hash(draft.hash())? {
+        return Ok(Some(draft.hash().clone()));
+    }
+    let Some(former_date) = former_date else {
+        return Ok(None);
+    };
+    let former = TransactionHash::of(former_date, &draft.amount(), draft.description());
+    Ok(store.contains_hash(&former)?.then_some(former))
+}
+
 /// Valida e deduplica, da mais antiga para a mais nova, e aplica as regras que
 /// dependem só da própria transação.
 fn prepare_transactions<R>(
-    transactions: &[SourceTransaction],
+    snapshot: &SourceSnapshot,
     known: impl Fn(&TransactionSource) -> Result<bool, RepositoryError>,
     store: &R,
     now: OffsetDateTime,
@@ -265,7 +328,7 @@ fn prepare_transactions<R>(
 where
     R: TransactionRepository + ?Sized,
 {
-    let mut ordered: Vec<&SourceTransaction> = transactions.iter().collect();
+    let mut ordered: Vec<&SourceTransaction> = snapshot.transactions.iter().collect();
     ordered.sort_by_key(|t| t.date);
     let mut pending: Vec<Pending> = Vec::new();
     let mut namings: Vec<Naming> = Vec::new();
@@ -296,7 +359,8 @@ where
             report.duplicates = report.duplicates.saturating_add(1);
             continue;
         }
-        if store.contains_hash(&hash)? {
+        let former_date = snapshot.former_dates.get(&raw.id).copied();
+        if let Some(hash) = stored_hash(&draft, former_date, store)? {
             report.duplicates = report.duplicates.saturating_add(1);
             if became_internal(&new.transaction_id, &hash, classification, store)? {
                 now_internal.push(new.transaction_id.clone());
