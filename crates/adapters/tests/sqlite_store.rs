@@ -278,6 +278,7 @@ impl OpenFinanceSource for OneSync {
             }],
             positions: Some(vec![]),
             updated_at: None,
+            former_dates: std::collections::BTreeMap::new(),
         })
     }
 }

@@ -92,6 +92,23 @@ pub enum IngestionEvent {
         is_internal_transfer: bool,
         is_cash_withdrawal: bool,
     },
+    /// O dia de uma transação já importada foi corrigido (HR4). Leva a versão
+    /// mais nova da transação (D17).
+    TransactionDateCorrected {
+        transaction_id: TransactionId,
+        occurred_on: OffsetDateTime,
+        previous_date: Date,
+        date: Date,
+        amount: Money,
+        category: String,
+        is_internal_transfer: bool,
+        is_cash_withdrawal: bool,
+        #[cfg_attr(
+            feature = "serde",
+            serde(default, skip_serializing_if = "Option::is_none")
+        )]
+        card_id: Option<CardId>,
+    },
     /// A fonte passou a informar o nome da contraparte de uma transação já
     /// importada (CP2). Leva a versão mais nova da transação (D17).
     CounterpartyIdentified {

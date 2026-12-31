@@ -352,6 +352,12 @@ Identificador formado por data, valor e descrição de uma transação, usado pa
 
 `gt-transaction-hash`
 
+### TransactionDateCorrected
+
+Fato de o dia de uma transação já importada ter sido corrigido para o dia em São Paulo.
+
+`gt-transactiondatecorrected`
+
 ### TransactionImported
 
 Fato de uma transação nova, de hash ainda inexistente, ter sido trazida do Open Finance, já com a marca de transferência interna quando for o caso.

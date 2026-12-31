@@ -104,7 +104,7 @@ fn snapshot(accounts: Vec<SourceAccount>, transactions: Vec<SourceTransaction>) 
         cards: vec![],
         transactions,
         positions: Some(vec![]),
-        updated_at: None,
+        ..SourceSnapshot::default()
     }
 }
 
@@ -135,6 +135,7 @@ fn kind(e: &IngestionEvent) -> &'static str {
         IngestionEvent::TransactionImported { .. } => "imported",
         IngestionEvent::TransactionReclassified { .. } => "reclassified",
         IngestionEvent::CounterpartyIdentified { .. } => "identified",
+        IngestionEvent::TransactionDateCorrected { .. } => "date",
         IngestionEvent::CategoryChanged { .. } => "category",
         IngestionEvent::CashExpenseRecorded { .. } => "cash",
         IngestionEvent::InvestmentPositionUpdated { .. } => "position",
@@ -966,4 +967,156 @@ fn a_reclassificada_pela_regra_nao_forma_par_com_uma_nova_rv2() {
     sync_open_finance(&source, &store, NOW).unwrap();
     assert!(is_internal(&store, "acao"));
     assert!(!is_internal(&store, "pix"), "o Pix é dinheiro novo");
+}
+
+// ---------- a data em São Paulo (HR3, HR4) ----------
+
+const NIGHT: Date = date!(2026 - 12 - 16);
+
+/// As transações, com o dia em que a versão anterior as lia.
+fn formerly(mut s: SourceSnapshot, dates: &[(&str, Date)]) -> SourceSnapshot {
+    s.former_dates = dates.iter().map(|(id, d)| ((*id).into(), *d)).collect();
+    s
+}
+
+fn stored(store: &InMemoryIngestionStore, id: &str) -> Transaction {
+    store
+        .transaction_by_id(&TransactionId::new(id).unwrap())
+        .unwrap()
+        .unwrap()
+}
+
+/// Grava as compras no dia errado, como a versão anterior.
+fn synced_before(transactions: Vec<SourceTransaction>) -> (InMemoryIngestionStore, FakeSource) {
+    let store = InMemoryIngestionStore::default();
+    let source = FakeSource::new(snapshot(vec![src_account("a", dec!(3000))], transactions));
+    sync_open_finance(&source, &store, NOW).unwrap();
+    (store, source)
+}
+
+#[test]
+fn a_compra_gravada_no_dia_seguinte_volta_para_o_dia_dela_hr4() {
+    let (store, source) = synced_before(vec![src_tx("t", "a", TODAY, dec!(-50), "BAR")]);
+    let mut tx = stored(&store, "t");
+    tx.change_own_category("Lazer", NOW).unwrap();
+    tx.annotate("aniversário").unwrap();
+    TransactionRepository::save(&store, &mut tx).unwrap();
+    let before = store.outbox().unwrap().len();
+
+    source.set(formerly(
+        snapshot(
+            vec![src_account("a", dec!(3000))],
+            vec![src_tx("t", "a", NIGHT, dec!(-50), "BAR")],
+        ),
+        &[("t", TODAY)],
+    ));
+    let report = sync_open_finance(&source, &store, NOW).unwrap();
+    assert_eq!(
+        (report.imported, report.duplicates, report.dates_corrected),
+        (0, 1, 1)
+    );
+    let tx = stored(&store, "t");
+    assert_eq!(tx.date(), NIGHT);
+    assert_eq!((tx.category(), tx.note()), ("Lazer", Some("aniversário")));
+    let events = store.outbox().unwrap();
+    assert_eq!(
+        events[before..],
+        [IngestionEvent::TransactionDateCorrected {
+            transaction_id: TransactionId::new("t").unwrap(),
+            occurred_on: NOW,
+            previous_date: TODAY,
+            date: NIGHT,
+            amount: Money::new(dec!(-50), "BRL").unwrap(),
+            category: "Lazer".into(),
+            is_internal_transfer: false,
+            is_cash_withdrawal: false,
+            card_id: None,
+        }]
+    );
+
+    let again = sync_open_finance(&source, &store, NOW).unwrap();
+    assert_eq!((again.imported, again.dates_corrected), (0, 0));
+    assert_eq!(store.outbox().unwrap().len(), events.len());
+}
+
+#[test]
+fn compras_iguais_em_dias_seguidos_sao_corrigidas_em_cadeia_hr4() {
+    let next = date!(2026 - 12 - 18);
+    let (store, source) = synced_before(vec![
+        src_tx("t1", "a", TODAY, dec!(-5), "METRO"),
+        src_tx("t2", "a", next, dec!(-5), "METRO"),
+    ]);
+    source.set(formerly(
+        snapshot(
+            vec![],
+            vec![
+                src_tx("t2", "a", TODAY, dec!(-5), "METRO"),
+                src_tx("t1", "a", NIGHT, dec!(-5), "METRO"),
+            ],
+        ),
+        &[("t1", TODAY), ("t2", next)],
+    ));
+    let report = sync_open_finance(&source, &store, NOW).unwrap();
+    assert_eq!((report.imported, report.dates_corrected), (0, 2));
+    assert_eq!(stored(&store, "t1").date(), NIGHT);
+    assert_eq!(stored(&store, "t2").date(), TODAY);
+}
+
+#[test]
+fn se_o_dia_certo_ja_tem_uma_compra_igual_a_data_nao_muda_hr4() {
+    let (store, source) = synced_before(vec![
+        src_tx("day", "a", NIGHT, dec!(-5), "METRO"),
+        src_tx("night", "a", TODAY, dec!(-5), "METRO"),
+    ]);
+    source.set(formerly(
+        snapshot(
+            vec![src_account("a", dec!(10))],
+            vec![src_tx("night", "a", NIGHT, dec!(-5), "METRO")],
+        ),
+        &[("night", TODAY)],
+    ));
+    let report = sync_open_finance(&source, &store, NOW).unwrap();
+    assert_eq!((report.imported, report.dates_corrected), (0, 0));
+    assert_eq!(stored(&store, "night").date(), TODAY);
+}
+
+#[test]
+fn so_corrige_quem_esta_no_dia_antigo_hr4() {
+    let other = date!(2026 - 12 - 10);
+    let (store, source) = synced_before(vec![src_tx("t", "a", other, dec!(-50), "BAR")]);
+    source.set(formerly(
+        snapshot(vec![], vec![src_tx("t", "a", NIGHT, dec!(-50), "BAR")]),
+        &[("t", TODAY)],
+    ));
+    let report = sync_open_finance(&source, &store, NOW).unwrap();
+    assert_eq!(report.dates_corrected, 0);
+    assert_eq!(stored(&store, "t").date(), other);
+}
+
+#[test]
+fn a_pendente_recriada_com_outro_id_nao_entra_duas_vezes_hr3() {
+    let (store, source) = synced_before(vec![src_tx("old", "a", TODAY, dec!(-50), "BAR")]);
+    source.set(formerly(
+        snapshot(vec![], vec![src_tx("new", "a", NIGHT, dec!(-50), "BAR")]),
+        &[("new", TODAY)],
+    ));
+    let report = sync_open_finance(&source, &store, NOW).unwrap();
+    assert_eq!((report.imported, report.duplicates), (0, 1));
+}
+
+#[test]
+fn a_compra_da_noite_e_a_igual_do_dia_seguinte_entram_as_duas_hr3() {
+    let store = InMemoryIngestionStore::default();
+    let source = FakeSource::new(formerly(
+        snapshot(
+            vec![src_account("a", dec!(3000))],
+            vec![
+                src_tx("night", "a", NIGHT, dec!(-5), "METRO"),
+                src_tx("day", "a", TODAY, dec!(-5), "METRO"),
+            ],
+        ),
+        &[("night", TODAY)],
+    ));
+    let report = sync_open_finance(&source, &store, NOW).unwrap();
+    assert_eq!((report.imported, report.duplicates), (2, 0));
 }

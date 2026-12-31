@@ -56,6 +56,7 @@ As seções seguem a ordem em que foram decididas. Aqui elas estão por assunto,
 - **Extrato, categorias e calendário**
   - 36. [A aba Categorias](#36-a-aba-categorias-passo-10-pr-4)
   - 54. [O extrato](#54-o-extrato-pedido-do-usuário-em-2026-12-23)
+  - 76. [O dia de uma compra feita à noite](#76-o-dia-de-uma-compra-feita-à-noite-pedido-do-usuário-em-2026-12-30)
   - 55. [Os próximos dois meses em Categorias](#55-os-próximos-dois-meses-em-categorias-pedido-do-usuário-em-2026-12-23)
   - 56. [Compra de renda variável não é gasto](#56-compra-de-renda-variável-não-é-gasto-pedido-do-usuário-em-2026-12-23)
   - 57. [Trocar a categoria de um gasto](#57-trocar-a-categoria-de-um-gasto-pedido-do-usuário-em-2026-12-23)
@@ -783,7 +784,7 @@ Fonte: documentação pública da Pluggy, lida em 2026-12-20 (`docs.pluggy.ai`: 
 
 ### PL3. Campos congelados pela deduplicação [ABERTO]
 O hash (I4) usa data + valor + descrição. Mudar qualquer destas escolhas depois da primeira sincronização real importaria tudo de novo, como transações novas.
-- **Data:** a data UTC que a Pluggy manda (`2026-12-19T00:00:00.000Z` → 19/12). Converter para o horário de Brasília jogaria todas as transações para o dia anterior.
+- **Data:** a data UTC que a Pluggy manda (`2026-12-19T00:00:00.000Z` → 19/12). Converter para o horário de Brasília jogaria todas as transações para o dia anterior. **Mudado pelo HR2 (seção 76):** com hora, vale o dia em São Paulo.
 - **Descrição:** o campo `description`.
 - **Valor:** em reais (I5): `amountInAccountCurrency` quando vier, senão `amount`.
 - **Só transações lançadas (`POSTED`).** Uma pendente pode mudar de descrição ou de valor ao ser lançada e contaria duas vezes. Custo: uma compra no cartão feita hoje só reduz o limite quando for lançada. **Mudado pelo PP1 (seção 31):** as pendentes do cartão com data até hoje também entram.
@@ -2856,3 +2857,34 @@ O usuário pediu para organizar o repositório, os documentos e o README, para u
 - **O nome do modelo:** `project.name`, no `model.json`, era a descrição cortada no meio, e virou "Finanças: o modelo do domínio".
 - **O que mudou:** os resultados dos diagnósticos e alguns exemplos deste arquivo ficaram genéricos, e parte dos nomes dos testes foi trocada. As decisões e os motivos são os mesmos.
 - **Um repositório novo:** este começa num único commit, com os arquivos já revisados. O anterior, com o histórico, continua privado.
+
+## 76. O dia de uma compra feita à noite (pedido do usuário em 2026-12-30)
+
+Uma compra feita depois das 21h apareceu no dia seguinte. O PL3 lê a data em UTC, supondo que o banco manda só o dia, à meia-noite. Se ele manda a hora real, a noite em Brasília já é o dia seguinte em UTC.
+
+### HR1. Diagnóstico das horas [DECIDIDO PELO USUÁRIO, detalhes ABERTO]
+**Decisão:** antes de mudar a conta, um teste manual mostra que horas o banco informa: de cada transação perto de um dia, só se é conta ou cartão, o estado, a data e a hora em UTC. Da janela inteira, só contagens: à meia-noite em UTC, à meia-noite em Brasília (03:00) e com outra hora.
+- **O que não sai:** nomes, descrições, ids e valores.
+- **Não grava nada**, e a sincronização não o usa.
+- **Resultado:** o banco manda a hora real, em UTC. A suposição do PL3 estava errada.
+
+### HR2. O dia da transação é o de São Paulo [DECIDIDO PELO USUÁRIO, detalhes ABERTO, muda PL3]
+**Decisão:** o adaptador do Pluggy converte a data e a hora de cada transação para America/Sao_Paulo, pela mesma base de fusos do "hoje" (D3).
+- **À meia-noite exata em UTC**, vale a data como veio: é um banco que manda só o dia, e converter o jogaria para a véspera. Uma compra feita às 21h00min00s em ponto continua no dia seguinte.
+- **O vencimento da fatura** é só um dia e não muda.
+- **A compra pendente à noite:** a data em UTC já era amanhã, e a compra virava parcela futura (PI1). No dia seguinte ela entrava como parcela já reservada (BC10) e podia ficar fora do gasto do dia. Agora ela entra no próprio dia.
+
+### HR3. A mudança de data não duplica o que já foi importado [ABERTO]
+**Decisão:** a data faz parte do hash (I4). Quando a data em São Paulo difere da data em UTC, a fonte informa também a antiga (`former_dates`), e a importação trata como duplicata a transação já gravada com o hash antigo.
+- **Por que não basta o id:** o Ingestion já recusa um id repetido, mas o Pluggy pode recriar uma pendente com outro id (PP2).
+
+### HR4. As compras já gravadas são corrigidas [DECIDIDO PELO USUÁRIO, MODELO, detalhes ABERTO]
+**Decisão:** no começo da sincronização, uma transação gravada com o dia antigo, de mesmo id, passa para o dia certo e levanta o evento novo `TransactionDateCorrected`. Categoria, nota e marcas ficam como estão.
+- **Até onde vai:** só o que o Pluggy ainda devolve, cerca de 90 dias. A hora nunca foi gravada.
+- **Da mais antiga para a mais nova:** duas compras iguais em dias seguidos trocam de hash em cadeia, e a primeira libera o da segunda. Se o hash novo já é de outra transação, a data não muda e a sincronização segue.
+- **`DailyLimit`:** tira do gasto de hoje a compra que era de ontem. Uma compra gravada como de amanhã passa a contar hoje. Os limites dos dias já fechados não mudam.
+- **`SpendingCategory`:** passa o gasto para o mês certo, se ele mudou. Um desvio já avisado não é desfeito (D17).
+- **O que não muda:** o pagamento de conta fixa, o aporte e a receita já reconhecidos continuam no mês e no dia em que foram.
+
+### HR5. Compra já guardada como parcela [RISCO]
+Uma compra feita à noite num cartão com datas e importada só no dia seguinte já ficou como parcela reservada (BC10). A data dela é corrigida no Extrato e em Categorias, mas ela continua fora do gasto do Calendário: o DailyLimit guarda na mesma lista as contas fixas pagas, sem o motivo, e não dá para soltar só ela. As compras novas não passam por isso (HR2).

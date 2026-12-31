@@ -92,10 +92,11 @@ Arquivo principal: `ui/src/home.rs`. As telas estão em `enum Tab`. `Home` tem a
 - **O que entra:**
   - as transações lançadas e, do cartão, também as pendentes até hoje;
   - a fatura em aberto é o limite usado menos as parcelas futuras;
+  - o dia de cada transação em São Paulo; à meia-noite exata em UTC, a data como veio (`transaction_date`). Uma transação já gravada com o dia em UTC é corrigida e levanta `TransactionDateCorrected`, que o DailyLimit e o SpendingCategory leem (§76);
   - o nome de quem pagou (numa entrada) ou recebeu (numa saída), de `paymentData`. Ele fica fora do hash. Uma transação já gravada sem nome o recebe numa sincronização seguinte e levanta `CounterpartyIdentified`;
   - a classe de cada investimento (`AssetClass`), pelo `type` e `subtype` da Pluggy: renda fixa, ações, fundos imobiliários ou outros. Sem ela, a posição fica sem classe (§50).
-- **Diagnósticos à mão** (`crates/adapters/src/pluggy/`): testes `#[ignore]` em `crates/adapters/tests/pluggy.rs` que chamam a API real e mostram só contagens e nomes de campo (fatura, ciclo da fatura, posições, nomes das caixinhas, TED e DOC, entradas de um dia).
-- **Decisões:** §16, §29, §31, §45, §50, §65.
+- **Diagnósticos à mão** (`crates/adapters/src/pluggy/`): testes `#[ignore]` em `crates/adapters/tests/pluggy.rs` que chamam a API real e mostram só contagens e nomes de campo (fatura, ciclo da fatura, posições, nomes das caixinhas, TED e DOC, entradas de um dia, horas das transações).
+- **Decisões:** §16, §29, §31, §45, §50, §65, §76.
 
 ### Extrato
 - **A tela** lista tudo o que foi importado das contas e dos cartões, num mês por vez (o atual e os 3 anteriores), com filtro por conta ou cartão. Lê as transações do Ingestion; só a categoria e a nota de um gasto podem mudar (§57, §61).

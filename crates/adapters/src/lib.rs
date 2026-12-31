@@ -26,7 +26,8 @@ pub use location::{
 pub use os_keychain::OsKeychain;
 pub use pluggy::{
     BillMatch, BillingCycleDiagnosis, BoxNameMatch, CardDiagnosis, InflowShape, InvalidBaseUrl,
-    PluggyConnector, PositionDiagnosis, TransferDiagnosis, TransferFields,
+    PluggyConnector, PositionDiagnosis, TimeDiagnosis, TimeShape, TransferDiagnosis,
+    TransferFields,
 };
 pub use recovery::RecoveryCode;
 pub use sqlite::{SqliteStore, StoreError};

@@ -9,7 +9,7 @@ use rust_decimal::Decimal;
 use time::Date;
 
 use super::diagnosis::{DIAGNOSIS_WINDOW_DAYS, ratio, sum};
-use super::{PluggySource, date_of, days_before, wire};
+use super::{PluggySource, date_of, days_before, transaction_date, wire};
 
 /// O mês da fatura do banco em relação ao previsto pela regra.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -135,7 +135,7 @@ impl PluggySource<'_> {
         let mut future = Vec::new();
         let mut recent = Vec::new();
         for t in txs {
-            let date = date_of(&t.date)?;
+            let date = transaction_date(&t.date)?;
             let amount = t.amount_in_account_currency.unwrap_or(t.amount);
             let posted = t.status == "POSTED";
             if !posted && date > self.today {

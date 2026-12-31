@@ -21,6 +21,8 @@ flowchart TB
     DailyLimit e SpendingCategory reagem a TransactionReclassified.
     Transaction levanta CounterpartyIdentified pelo comando SyncOpenFinance.
     DailyLimit reage a CounterpartyIdentified.
+    Transaction levanta TransactionDateCorrected pelo comando SyncOpenFinance.
+    DailyLimit e SpendingCategory reagem a TransactionDateCorrected.
     Transaction levanta CategoryChanged pelo comando ChangeCategory.
     SpendingCategory reage a CategoryChanged.
     CashExpense levanta CashExpenseRecorded pelo comando RecordCashExpense.
@@ -106,6 +108,7 @@ flowchart TB
   evt_ingestion_transaction_imported["TransactionImported"]
   evt_ingestion_transaction_reclassified["TransactionReclassified"]
   evt_ingestion_transaction_counterparty_identified["CounterpartyIdentified"]
+  evt_ingestion_transaction_date_corrected["TransactionDateCorrected"]
   evt_ingestion_transaction_category_changed["CategoryChanged"]
   evt_ingestion_cashexpense_recorded["CashExpenseRecorded"]
   evt_ingestion_cashexpense_category_changed["CategoryChanged"]
@@ -158,6 +161,9 @@ flowchart TB
   evt_ingestion_transaction_reclassified --> agg_daily_limit_spendingcategory
   agg_ingestion_transaction -->|"SyncOpenFinance"| evt_ingestion_transaction_counterparty_identified
   evt_ingestion_transaction_counterparty_identified --> agg_daily_limit_dailylimit
+  agg_ingestion_transaction -->|"SyncOpenFinance"| evt_ingestion_transaction_date_corrected
+  evt_ingestion_transaction_date_corrected --> agg_daily_limit_dailylimit
+  evt_ingestion_transaction_date_corrected --> agg_daily_limit_spendingcategory
   agg_ingestion_transaction -->|"ChangeCategory"| evt_ingestion_transaction_category_changed
   evt_ingestion_transaction_category_changed --> agg_daily_limit_spendingcategory
   agg_ingestion_cashexpense -->|"RecordCashExpense"| evt_ingestion_cashexpense_recorded
@@ -234,12 +240,13 @@ flowchart TB
 | TransactionImported | Transaction (Ingestion) | `SyncOpenFinance` | A busca no Open Finance trouxe uma transação cujo hash (data + valor + descrição) ainda não existia; a transferência interna fica marcada e não conta como despesa, e o saque em dinheiro vai para a carteira. DailyLimit reduz o limite do dia, SpendingCategory atualiza o histórico, FixedBill reconhece o pagamento de uma conta fixa e SavingsBox reconhece a transferência de aporte; Goals também percebe padrões para sugerir contas fixas ao usuário. Quando a fonte informa, o evento leva o nome de quem pagou (numa entrada) ou de quem recebeu (numa saída). Numa compra no cartão, leva o cartão e diz se ela já estava nas parcelas futuras publicadas, que o limite já reservava. | DailyLimit, SpendingCategory, FixedBill, SavingsBox |
 | TransactionReclassified | Transaction (Ingestion) | `CorrectInternalTransfer` | A marca de transferência interna de uma transação foi corrigida, hoje quando a sincronização encontra o par dela. O evento leva data, valor e categoria, para os consumidores não guardarem cópias. DailyLimit e SpendingCategory passam a contá-la ou deixam de contá-la como gasto. | DailyLimit, SpendingCategory |
 | CounterpartyIdentified | Transaction (Ingestion) | `SyncOpenFinance` | A sincronização passou a trazer o nome da contraparte de uma transação já importada que ainda não o tinha. O evento leva a versão mais nova da transação. DailyLimit tenta reconhecer com ele uma receita esperada pendente, sem lançar gasto. | DailyLimit |
+| TransactionDateCorrected | Transaction (Ingestion) | `SyncOpenFinance` | A sincronização corrigiu o dia de uma transação já importada, gravada com o dia em UTC em vez do dia em São Paulo. O evento leva a versão mais nova da transação e o dia anterior. DailyLimit tira do gasto de hoje a compra que era de outro dia, ou passa a contá-la hoje, e SpendingCategory passa o gasto para o mês certo. | DailyLimit, SpendingCategory |
 | CategoryChanged | Transaction (Ingestion) | `ChangeCategory` | O usuário trocou a categoria de um gasto da conta ou do cartão por outra que já existe. O evento leva a data, o valor gasto e as duas categorias. SpendingCategory tira o gasto da categoria antiga e o põe na nova; DailyLimit não reage, porque o valor gasto é o mesmo. | SpendingCategory |
 | CashExpenseRecorded | CashExpense (Ingestion) | `RecordCashExpense` | O usuário registrou à mão um gasto em dinheiro físico, sem deduplicação. DailyLimit reduz o limite do dia e SpendingCategory atualiza o histórico da categoria. | DailyLimit, SpendingCategory |
 | CategoryChanged | CashExpense (Ingestion) | `ChangeCategory` | O usuário trocou a categoria de um gasto em dinheiro por outra que já existe. O evento leva a data, o valor gasto e as duas categorias. SpendingCategory tira o gasto da categoria antiga e o põe na nova; DailyLimit não reage, porque o valor gasto é o mesmo. | SpendingCategory |
 | InvestmentPositionUpdated | InvestmentPosition (Ingestion) | `SyncOpenFinance` | A sincronização com o Open Finance trouxe uma posição de investimento ou de ação, com o valor aplicado e a classe (AssetClass) quando o banco os informa; sai também quando só um deles muda. Wealth reage consolidando a posição no patrimônio (WealthConsolidated), e o SavingsGroup com o mesmo nome reage dividindo a mudança entre as caixinhas. | Wealth, SavingsGroup |
 | DailyLimitCalculated | DailyLimit (Daily Limit) | — | O limite de cada dia restante foi calculado como (Saldo + Receitas a receber − Contas Fixas a pagar − Aportes a fazer) / Dias Restantes, de forma automática, na virada do dia (causado pelo tempo) e sempre que mudam os valores-base. Avatar reage marcando se o limite de hoje está cumprido. O próprio DailyLimit segue com ExpenseDeducted a cada gasto. | Avatar |
-| ExpenseDeducted | DailyLimit (Daily Limit) | — | Em reação a TransactionImported, TransactionReclassified ou CashExpenseRecorded, o gasto reduziu o limite do dia no seu valor. Avatar reage atualizando o cumprimento do limite do dia e o seu estado; se o gasto passou do limite, o próprio DailyLimit segue com ExcessDiluted. | Avatar |
+| ExpenseDeducted | DailyLimit (Daily Limit) | — | Em reação a TransactionImported, TransactionReclassified, TransactionDateCorrected ou CashExpenseRecorded, o gasto reduziu o limite do dia no seu valor. Avatar reage atualizando o cumprimento do limite do dia e o seu estado; se o gasto passou do limite, o próprio DailyLimit segue com ExcessDiluted. | Avatar |
 | ExcessDiluted | DailyLimit (Daily Limit) | — | Depois de ExpenseDeducted com gasto acima do limite, o excesso foi diluído nos dias restantes, reduzindo o limite de cada um. O Avatar não precisa dele: o ExpenseDeducted do mesmo gasto já traz o dia. | — |
 | SpendingDeviationDetected | SpendingCategory (Daily Limit) | — | Ao atualizar o histórico com um gasto, a categoria passou 20% da média móvel dos 3 meses anteriores e o desvio foi detectado. O processo termina aqui, com o desvio registrado para o usuário ver. | — |
 | BillCeilingSet | BillCeiling (Daily Limit) | `SetBillCeiling` | O teto de uma fatura foi aberto pelo app ou mudado pelo usuário. O processo termina aqui. | — |

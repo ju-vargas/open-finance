@@ -9,6 +9,7 @@ mod box_name_search;
 mod diagnosis;
 mod http;
 mod position_diagnosis;
+mod time_diagnosis;
 mod transfer_diagnosis;
 mod wire;
 
@@ -24,14 +25,17 @@ use ingestion::{
 use rust_decimal::Decimal;
 use serde::de::DeserializeOwned;
 use time::format_description::well_known::Rfc3339;
-use time::{Date, Duration, OffsetDateTime, UtcOffset};
+use time::{Date, Duration, OffsetDateTime, Time, UtcOffset};
 use zeroize::Zeroizing;
+
+use crate::clock::SystemClock;
 
 pub use billing_cycle_diagnosis::{BillMatch, BillingCycleDiagnosis};
 pub use box_name_search::BoxNameMatch;
 pub use diagnosis::CardDiagnosis;
 use http::{Http, Reply};
 pub use position_diagnosis::PositionDiagnosis;
+pub use time_diagnosis::{TimeDiagnosis, TimeShape};
 pub use transfer_diagnosis::{InflowShape, TransferDiagnosis, TransferFields};
 
 /// Janela das transações (SL2): o mês anterior inteiro, para achar as partes
@@ -180,6 +184,24 @@ impl PluggyConnector {
         }
         .inflows_around(day)
     }
+
+    /// As horas que o banco informa nas transações (HR1). Só para o teste
+    /// manual: não é usado pela sincronização e não grava nada.
+    pub fn time_diagnosis(
+        &self,
+        secret: &CredentialSecret,
+        connections: &[ConnectionId],
+        today: Date,
+        day: Date,
+    ) -> Result<TimeDiagnosis, SourceError> {
+        PluggySource {
+            http: &self.http,
+            secret,
+            connections,
+            today,
+        }
+        .time_diagnosis(day)
+    }
 }
 
 impl Default for PluggyConnector {
@@ -271,12 +293,27 @@ fn days_before(today: Date, days: i64) -> Result<String, SourceError> {
     ))
 }
 
-/// A data de uma transação, em UTC.
-fn date_of(text: &str) -> Result<Date, SourceError> {
+fn instant_of(text: &str) -> Result<OffsetDateTime, SourceError> {
     Ok(OffsetDateTime::parse(text, &Rfc3339)
         .map_err(|_| SourceError::InvalidResponse)?
-        .to_offset(UtcOffset::UTC)
-        .date())
+        .to_offset(UtcOffset::UTC))
+}
+
+/// Uma data sem hora, como o vencimento da fatura: a data em UTC.
+fn date_of(text: &str) -> Result<Date, SourceError> {
+    Ok(instant_of(text)?.date())
+}
+
+/// O dia de uma transação em São Paulo (HR2). À meia-noite em UTC, o banco
+/// mandou só o dia, e vale a data como veio.
+fn transaction_date(text: &str) -> Result<Date, SourceError> {
+    let instant = instant_of(text)?;
+    if instant.time() == Time::MIDNIGHT {
+        return Ok(instant.date());
+    }
+    // O fuso já foi conferido ao abrir o app; sem ele, melhor não importar.
+    let clock = SystemClock::new().map_err(|_| SourceError::Unavailable)?;
+    Ok(clock.date_at(instant))
 }
 
 /// O `balance` de um cartão é o limite usado: tira as parcelas futuras,
@@ -376,10 +413,10 @@ struct Holder<'a> {
 /// de conta pode ser um agendamento; uma pendente futura do cartão é parcela.
 fn to_source_transaction(
     t: wire::Transaction,
+    date: Date,
     holder: &Holder<'_>,
     today: Date,
 ) -> Result<Option<SourceTransaction>, SourceError> {
-    let date = date_of(&t.date)?;
     let imported = match t.status.as_str() {
         "POSTED" => true,
         "PENDING" => holder.is_card && date <= today,
@@ -516,16 +553,20 @@ impl PluggySource<'_> {
         key: &str,
         holder: &Holder<'_>,
         date_from: &str,
-        out: &mut Vec<SourceTransaction>,
+        out: &mut SourceSnapshot,
     ) -> Result<FutureInstallments, SourceError> {
         let raw: Vec<wire::Transaction> = self.cursor_pages(key, holder.id, date_from)?;
         let mut future = FutureInstallments::default();
         for t in raw {
-            let date = date_of(&t.date)?;
+            let date = transaction_date(&t.date)?;
+            let former_date = date_of(&t.date)?;
             if t.status == "PENDING" && date > self.today {
                 future.push(t, date, holder)?;
-            } else if let Some(t) = to_source_transaction(t, holder, self.today)? {
-                out.push(t);
+            } else if let Some(t) = to_source_transaction(t, date, holder, self.today)? {
+                if former_date != date {
+                    out.former_dates.insert(t.id.clone(), former_date);
+                }
+                out.transactions.push(t);
             }
         }
         Ok(future)
@@ -614,8 +655,7 @@ impl OpenFinanceSource for PluggySource<'_> {
                     currency: &account.currency_code,
                     tax_number: account.tax_number.as_deref(),
                 };
-                let future =
-                    self.transactions(&key, &holder, &date_from, &mut snapshot.transactions)?;
+                let future = self.transactions(&key, &holder, &date_from, &mut snapshot)?;
                 future_installments.insert(account.id.clone(), future);
             }
             for account in accounts {

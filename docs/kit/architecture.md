@@ -76,6 +76,8 @@ Independente da stack que você escolher, mantenha:
 - DailyLimit reage a TransactionReclassified, levantado por Transaction: consistência eventual entre os dois Aggregates (regra 4) `[evt-ingestion-transaction-reclassified]`
 - SpendingCategory reage a TransactionReclassified, levantado por Transaction: consistência eventual entre os dois Aggregates (regra 4) `[evt-ingestion-transaction-reclassified]`
 - DailyLimit reage a CounterpartyIdentified, levantado por Transaction: consistência eventual entre os dois Aggregates (regra 4) `[evt-ingestion-transaction-counterparty-identified]`
+- DailyLimit reage a TransactionDateCorrected, levantado por Transaction: consistência eventual entre os dois Aggregates (regra 4) `[evt-ingestion-transaction-date-corrected]`
+- SpendingCategory reage a TransactionDateCorrected, levantado por Transaction: consistência eventual entre os dois Aggregates (regra 4) `[evt-ingestion-transaction-date-corrected]`
 - SpendingCategory reage a CategoryChanged, levantado por Transaction: consistência eventual entre os dois Aggregates (regra 4) `[evt-ingestion-transaction-category-changed]`
 - DailyLimit reage a CashExpenseRecorded, levantado por CashExpense: consistência eventual entre os dois Aggregates (regra 4) `[evt-ingestion-cashexpense-recorded]`
 - SpendingCategory reage a CashExpenseRecorded, levantado por CashExpense: consistência eventual entre os dois Aggregates (regra 4) `[evt-ingestion-cashexpense-recorded]`

@@ -147,6 +147,8 @@ impl TransactionRepository for SqliteStore {
     fn save(&self, transaction: &mut Transaction) -> Result<(), ingestion::RepositoryError> {
         let state = to_json(&transaction.snapshot())?;
         let id = transaction.transaction_id().as_str().to_owned();
+        let hash = transaction.hash().as_str().to_owned();
+        let date = date_key(transaction.date());
         let version = transaction.version();
         Ok(self.update(
             transaction,
@@ -159,6 +161,7 @@ impl TransactionRepository for SqliteStore {
                 key: &id,
                 version,
                 state: &state,
+                columns: &[("hash", &hash), ("date", &date)],
             },
         )?)
     }
@@ -218,6 +221,7 @@ impl CashExpenseRepository for SqliteStore {
                 key: &id,
                 version,
                 state: &state,
+                columns: &[],
             },
         )?)
     }
@@ -284,6 +288,7 @@ impl CategoryRuleRepository for SqliteStore {
                 key: &id,
                 version,
                 state: &state,
+                columns: &[],
             },
         )?)
     }
@@ -371,6 +376,7 @@ macro_rules! simple_repository {
                         key: &id,
                         version,
                         state: &state,
+                        columns: &[],
                     },
                 )?)
             }
@@ -455,6 +461,7 @@ impl InvestmentPositionRepository for SqliteStore {
                 key: &id,
                 version,
                 state: &state,
+                columns: &[],
             },
         )?)
     }
@@ -591,6 +598,7 @@ impl DailyLimitRepository for SqliteStore {
                 key: &month,
                 version,
                 state: &state,
+                columns: &[],
             },
         )?)
     }
@@ -671,6 +679,7 @@ impl SpendingCategoryRepository for SqliteStore {
                 key: &key,
                 version,
                 state: &state,
+                columns: &[],
             },
         )?)
     }
@@ -733,6 +742,7 @@ impl BillCeilingRepository for SqliteStore {
                 key: &key,
                 version,
                 state: &state,
+                columns: &[],
             },
         )?)
     }
@@ -939,6 +949,7 @@ macro_rules! goals_repository {
                         key: &id,
                         version,
                         state: &state,
+                        columns: &[],
                     },
                 )?)
             }
@@ -1019,6 +1030,7 @@ impl AvatarRepository for SqliteStore {
                 key: &id,
                 version,
                 state: &state,
+                columns: &[],
             },
         )?)
     }
@@ -1171,6 +1183,7 @@ impl CredentialRepository for SqliteStore {
                 key: provider,
                 version,
                 state: &state,
+                columns: &[],
             },
         )?)
     }
@@ -1231,6 +1244,7 @@ impl WealthRepository for SqliteStore {
                 key: &id,
                 version,
                 state: &state,
+                columns: &[],
             },
         )?)
     }
@@ -1290,6 +1304,7 @@ impl RetirementPlanRepository for SqliteStore {
                 key: &id,
                 version,
                 state: &state,
+                columns: &[],
             },
         )?)
     }
@@ -1363,6 +1378,7 @@ impl AnalysisRequestRepository for SqliteStore {
                 key: &id,
                 version,
                 state: &state,
+                columns: &[],
             },
         )?)
     }
@@ -1446,6 +1462,7 @@ impl ConversationRepository for SqliteStore {
                 key: &id,
                 version,
                 state: &state,
+                columns: &[],
             },
         )?)
     }

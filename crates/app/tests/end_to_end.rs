@@ -189,3 +189,36 @@ fn compra_pendente_de_ontem_so_conta_pela_fatura_pp1() {
     assert_eq!(view.limit, "193.33");
     assert_eq!(view.spent, "0.00");
 }
+
+// ---------- a compra feita à noite (HR4) ----------
+
+#[test]
+fn a_compra_da_noite_volta_para_o_dia_dela_no_extrato_e_no_limite_hr4() {
+    let app = App::in_memory(ManualClock::at(TODAY));
+    let source = FakeSource::new(with_card(
+        dec!(100),
+        vec![card_purchase("c", TODAY, dec!(-100))],
+    ));
+    app.sync_open_finance(&source).unwrap();
+    assert_eq!(app.today_limit().unwrap().spent, "100.00");
+
+    let night = date!(2026 - 12 - 16);
+    source.set(SourceSnapshot {
+        former_dates: [("c".to_owned(), TODAY)].into(),
+        ..with_card(dec!(100), vec![card_purchase("c", night, dec!(-100))])
+    });
+    assert_eq!(app.sync_open_finance(&source).unwrap().imported, 0);
+    let view = app.today_limit().unwrap();
+    // 2900 / 15, como uma compra de ontem que sempre teve o dia certo.
+    assert_eq!(
+        (view.limit.as_str(), view.spent.as_str()),
+        ("193.33", "0.00")
+    );
+    let spent_on = |day| {
+        let calendar = app.calendar(None).unwrap();
+        let found = calendar.days.iter().find(|d| d.date == day).unwrap();
+        found.spent.clone()
+    };
+    assert_eq!(spent_on(night), "100.00");
+    assert_eq!(spent_on(TODAY), "0.00");
+}

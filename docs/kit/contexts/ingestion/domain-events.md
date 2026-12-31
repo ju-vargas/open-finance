@@ -114,6 +114,27 @@ A sincronização passou a trazer o nome da contraparte de uma transação já i
 **Consumidores**:
 - DailyLimit
 
+#### TransactionDateCorrected
+
+**Comando**: `SyncOpenFinance`
+
+A sincronização corrigiu o dia de uma transação já importada, gravada com o dia em UTC em vez do dia em São Paulo. O evento leva a versão mais nova da transação e o dia anterior. DailyLimit tira do gasto de hoje a compra que era de outro dia, ou passa a contá-la hoje, e SpendingCategory passa o gasto para o mês certo.
+
+**Payload**:
+- `transactionId: TransactionId`
+- `occurredOn: DateTime`
+- `previousDate: Date`
+- `date: Date`
+- `amount: Money`
+- `category: string`
+- `isInternalTransfer: boolean`
+- `isCashWithdrawal: boolean`
+- `cardId: CardId`
+
+**Consumidores**:
+- DailyLimit
+- SpendingCategory
+
 #### CategoryChanged
 
 **Comando**: `ChangeCategory`

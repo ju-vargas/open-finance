@@ -79,6 +79,28 @@ impl fmt::Debug for TransactionReclassified {
     }
 }
 
+/// O dia de uma transação já importada foi corrigido (HR4). Traz a versão mais
+/// nova da transação (D17).
+#[derive(Clone)]
+pub struct TransactionDateCorrected {
+    pub transaction_id: TransactionId,
+    pub date: Date,
+    pub amount: Money,
+    pub category: String,
+    pub is_internal_transfer: bool,
+    pub is_cash_withdrawal: bool,
+    pub card_id: Option<CardId>,
+}
+
+impl fmt::Debug for TransactionDateCorrected {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TransactionDateCorrected")
+            .field("transaction_id", &self.transaction_id)
+            .field("date", &self.date)
+            .finish_non_exhaustive()
+    }
+}
+
 /// A fonte passou a informar o nome da contraparte de uma transação já
 /// importada (CP2). Traz a versão mais nova da transação (D17).
 #[derive(Clone)]

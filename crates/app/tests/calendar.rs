@@ -590,6 +590,49 @@ fn an_installment_the_limit_had_reserved_is_not_everyday_spending() {
     assert_eq!(purchases(&s), [(Some(date!(2027 - 01 - 10)), "50.00")]);
 }
 
+/// O risco aceito no HR5: o motivo de estar fora do gasto não é guardado.
+#[test]
+fn a_night_purchase_already_filed_as_an_installment_only_gets_its_day_back_hr5() {
+    let app = App::in_memory(ManualClock::at(TODAY));
+    let utc_day = date!(2026 - 12 - 18);
+    let sync = |future, transactions, former_dates| {
+        app.sync_open_finance(&FakeSource::new(SourceSnapshot {
+            cards: vec![card(future)],
+            former_dates,
+            ..snapshot(vec![src_account("c", dec!(1500))], transactions)
+        }))
+        .unwrap();
+    };
+    let filed = SourceInstallment {
+        date: utc_day,
+        amount: dec!(-50),
+        currency: "BRL".into(),
+        description: "BAR".into(),
+        category: None,
+    };
+    let bought_on = |day| vec![on_card(src_tx("t", "c", day, dec!(-50), "BAR"))];
+    sync(vec![filed], vec![], [].into());
+    app.set_billing_cycle("nu", 4, 10).unwrap();
+    app.clock().move_to(utc_day);
+    sync(vec![], bought_on(utc_day), [].into());
+    let limit = app.today_limit().unwrap();
+
+    sync(vec![], bought_on(TODAY), [("t".to_owned(), utc_day)].into());
+    let days: Vec<u8> = app
+        .statement(None)
+        .unwrap()
+        .entries
+        .iter()
+        .map(|e| e.day)
+        .collect();
+    assert_eq!(days, [TODAY.day()]);
+    let calendar = app.calendar(None).unwrap();
+    assert_eq!(day(&calendar, TODAY).spent, "0.00");
+    assert_eq!(day(&calendar, utc_day).spent, "0.00");
+    let after = app.today_limit().unwrap();
+    assert_eq!((after.limit, after.spent), (limit.limit, limit.spent));
+}
+
 #[test]
 fn a_month_imported_from_the_middle_averages_only_its_known_days() {
     let app = App::in_memory(ManualClock::at(TODAY));

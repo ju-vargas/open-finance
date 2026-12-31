@@ -91,6 +91,26 @@ fn transaction_contract<R: TransactionRepository + EventLog>(repo: &R) {
     assert_eq!(between.len(), 1);
     assert_eq!(between[0].transaction_id().as_str(), "t1");
 
+    // A data corrigida vale para o hash e para a busca por dia (HR4).
+    let old_hash = other_day.hash().clone();
+    other_day.correct_date(date!(2026 - 12 - 19), NOW);
+    repo.save(&mut other_day).unwrap();
+    assert!(!repo.contains_hash(&old_hash).unwrap());
+    assert!(repo.contains_hash(other_day.hash()).unwrap());
+    let on = |day| repo.transactions_between(day, day).unwrap();
+    assert!(on(date!(2026 - 12 - 20)).is_empty());
+    let found = on(date!(2026 - 12 - 19));
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].snapshot(), other_day.snapshot());
+
+    let mut twin = transaction("t4", date!(2026 - 12 - 20), dec!(-5), "BANCA");
+    repo.add(&mut twin).unwrap();
+    let recorded = ingestion_events(repo).len();
+    twin.correct_date(date!(2026 - 12 - 19), NOW);
+    assert_eq!(repo.save(&mut twin), Err(RepositoryError::AlreadyExists));
+    assert_eq!(on(date!(2026 - 12 - 20)).len(), 1);
+    assert_eq!(ingestion_events(repo).len(), recorded);
+
     // Números crescentes, na ordem em que os eventos foram gravados.
     let seqs: Vec<u64> = ingestion_events(repo).iter().map(|(s, _)| *s).collect();
     assert!(seqs.windows(2).all(|w| w[0] < w[1]), "{seqs:?}");

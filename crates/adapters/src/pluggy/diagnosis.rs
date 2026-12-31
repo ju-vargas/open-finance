@@ -4,7 +4,7 @@
 use ingestion::SourceError;
 use rust_decimal::Decimal;
 
-use super::{PluggySource, date_of, days_before, wire};
+use super::{PluggySource, date_of, days_before, transaction_date, wire};
 
 /// Janela do diagnóstico: a fatura fechada e a aberta inteiras.
 pub(super) const DIAGNOSIS_WINDOW_DAYS: i64 = 90;
@@ -80,7 +80,7 @@ impl PluggySource<'_> {
             match (t.status.as_str(), has_bill) {
                 ("POSTED", true) => posted_with_bill = posted_with_bill.saturating_add(1),
                 ("POSTED", false) => without_bill.push(amount),
-                (_, _) if date_of(&t.date)? > self.today => future.push(amount),
+                (_, _) if transaction_date(&t.date)? > self.today => future.push(amount),
                 _ => pending_up_to_today = pending_up_to_today.saturating_add(1),
             }
         }

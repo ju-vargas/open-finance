@@ -8,7 +8,8 @@ use time::{Date, OffsetDateTime};
 
 use crate::SpendingCategoryId;
 use crate::inbound::{
-    CashExpenseRecorded, CategoryChanged, ExpenseRef, TransactionImported, TransactionReclassified,
+    CashExpenseRecorded, CategoryChanged, ExpenseRef, TransactionDateCorrected,
+    TransactionImported, TransactionReclassified,
 };
 use crate::money::{Currency, Money, MoneyError};
 use crate::year_month::YearMonth;
@@ -381,6 +382,26 @@ impl SpendingCategory {
                 self.processed.insert(key);
                 Ok(())
             }
+        }
+    }
+
+    /// Reação a TransactionDateCorrected (HR4): o gasto que esta categoria conta
+    /// passa para o mês certo. Um desvio já emitido não é desfeito (D17).
+    pub fn apply_transaction_date_corrected(
+        &mut self,
+        tx: TransactionDateCorrected,
+        today: Date,
+        now: OffsetDateTime,
+    ) -> Result<()> {
+        self.check_currency(tx.amount)?;
+        self.check_category(&tx.category)?;
+        let key = ExpenseRef::Transaction(tx.transaction_id);
+        match self.counted.get(&key).copied() {
+            Some((month, amount)) if month != YearMonth::of(tx.date) => {
+                self.remove(key.clone())?;
+                self.add(key, tx.date, amount, today, now)
+            }
+            _ => Ok(()),
         }
     }
 
